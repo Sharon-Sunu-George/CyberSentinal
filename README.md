@@ -1,6 +1,24 @@
-# CyberSentinal AI — Web Security Assessment & Remediation Platform
+# CyberSentinel AI — Cyber Risk Intelligence & Investment Optimization Platform
 
-CyberSentinal AI is an evidence-grounded website security assessment, threat modeling, and ROI-driven remediation budgeting platform. It features paired **Attacker** and **Defender** autonomous agents that validate vulnerabilities, calculate financial loss exposure using the FAIR quantitative risk model, and prioritize security fixes according to real-world capital constraints.
+CyberSentinel AI is an evidence-grounded cyber risk quantification (FAIR), document intelligence, live web perimeter assessment, and ROI-driven security budgeting platform. It pairs **Attacker** and **Defender** autonomous agents with a **5-step FAIR Risk Modeling Studio** to quantify financial loss exposure and prioritize security controls under real-world capital constraints.
+
+---
+
+## Tech Stack
+
+- **Frontend:** Next.js `16.4.6` (App Router, Turbopack), React `19.3`, TypeScript, Tailwind CSS v4
+- **UI & Motion:** `shadcn/ui` (`base-nova`), Watermelon UI (`capitalio-dashboard`), Kokonut UI (`hold-button`), `motion/react`, `Recharts`, `Lucide React`, `Fira Sans` & `Fira Code` (`tabular-nums`)
+- **Backend:** FastAPI (Python 3.11/3.12, Uvicorn on port `8010`), SQLite (`cybersentinel.db`), Playwright Chromium, Pytest
+
+---
+
+## Key Workflows
+
+1. **Entry Gateway (`landing-view.tsx`):** Obsidian-and-indigo launcher connecting the three core workflows (`FAIR Risk Quantification`, `Security Report AI`, `Perimeter & Budget Agent`) with live baseline telemetry.
+2. **Guided FAIR Risk Modeling Studio (`risk-assessment-view.tsx`):** 5-step interactive wizard with `motion/react` transitions, tactile control toggles, paired range sliders + numeric inputs, `HoldButton` reset, and a sticky **Live FAIR Calibration** rail featuring a morphing SVG Loss Exposure Curve.
+3. **Security Report & Document Ingestion (`report-upload-view.tsx`):** Parses `.pdf`, `.docx`, `.csv`, `.json`, `.txt`, and `.png`/`.jpg` (OCR) reports via FastAPI to extract CVEs and recalculate portfolio risk.
+4. **Real Website Assessment & Remediation (`agent-simulation-view.tsx`):** Executes non-destructive passive TLS/header/exposure reconnaissance on authorized URLs and generates budget-optimized remediation plans.
+5. **Executive Intelligence Workspace:** Unified `Executive Overview`, `Asset & Vulnerability Explorer`, `AI Risk Analyst`, `Investment Optimizer`, `Security Gaps`, `Activity Log`, and `Settings` with `USD`/`INR` currency support.
 
 ---
 

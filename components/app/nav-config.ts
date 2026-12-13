@@ -19,7 +19,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "explorer",
-    label: "Asset & Vulnerability Explorer",
+    label: "Asset Explorer",
     icon: Server,
     title: "Asset & Vulnerability Explorer",
     description: "Search and filter assets and findings; inspect what drives each risk score.",

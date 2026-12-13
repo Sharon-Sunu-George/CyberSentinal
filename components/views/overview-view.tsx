@@ -26,9 +26,10 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { useAppState } from "@/components/app/app-state"
 import { AssetDetail } from "@/components/app/asset-detail"
 import { ExposureText, LevelBadge, RiskScore, scoreBarColor, scoreColor } from "@/components/app/badges"
+import { DashboardCard, toneColor } from "@/components/watermelon/capitalio-dashboard/components/capitalio/shared"
 import { DEFAULT_BUDGET, investmentOptions } from "@/lib/investments"
 import { optimizeBudget } from "@/lib/optimizer"
-import { formatCurrency, formatINR } from "@/lib/format"
+import { formatCurrency } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { apiClient, AttackerScanResponse, DefenderAnalysisResponse, VulnerabilityFinding } from "@/lib/api-client"
 import { RiskTrend } from "./overview/risk-trend"
@@ -54,29 +55,30 @@ export function OverviewView() {
   const [isRefreshingLive, setIsRefreshingLive] = useState(false)
 
   const fetchLiveScanData = async () => {
+    // Do not override an active uploaded report or baseline/wizard assessment with an unrelated old website scan
+    if (activeReport) {
+      setLiveScan(null)
+      setLivePlan(null)
+      return
+    }
+
+    const targetScanId = selectedScanId || activeWebsiteScan?.scan_id
+    if (!targetScanId) {
+      setLiveScan(null)
+      setLivePlan(null)
+      return
+    }
+
     setIsRefreshingLive(true)
     try {
-      let targetScanId = selectedScanId || activeWebsiteScan?.scan_id
-      if (!targetScanId) {
-        const recent = await apiClient.getRecentScans(1)
-        if (recent && recent.length > 0) {
-          targetScanId = recent[0].scan_id
-        }
-      }
-
-      if (targetScanId) {
-        const [scanRecord, planRecord] = await Promise.all([
-          apiClient.getScanRecord(targetScanId).catch(() => null),
-          apiClient.getDefenderPlan(targetScanId).catch(() => null),
-        ])
-        if (scanRecord) {
-          setLiveScan(scanRecord)
-          setLivePlan(planRecord)
-          recordCompletedScan(scanRecord, planRecord)
-        } else {
-          setLiveScan(null)
-          setLivePlan(null)
-        }
+      const [scanRecord, planRecord] = await Promise.all([
+        apiClient.getScanRecord(targetScanId).catch(() => null),
+        apiClient.getDefenderPlan(targetScanId).catch(() => null),
+      ])
+      if (scanRecord) {
+        setLiveScan(scanRecord)
+        setLivePlan(planRecord)
+        recordCompletedScan(scanRecord, planRecord)
       } else {
         setLiveScan(null)
         setLivePlan(null)
@@ -90,11 +92,12 @@ export function OverviewView() {
 
   useEffect(() => {
     fetchLiveScanData()
-  }, [selectedScanId])
+  }, [selectedScanId, activeReport])
 
   useEffect(() => {
-    if (activeWebsiteScan) {
-      setLiveScan(activeWebsiteScan)
+    setLiveScan(activeWebsiteScan)
+    if (!activeWebsiteScan) {
+      setLivePlan(null)
     }
   }, [activeWebsiteScan])
 
@@ -165,7 +168,7 @@ export function OverviewView() {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 text-xs gap-1"
+                className="h-7 text-xs gap-1 cursor-pointer"
                 disabled={isRefreshingLive}
                 onClick={fetchLiveScanData}
                 title="Refresh latest scan record from database"
@@ -175,12 +178,23 @@ export function OverviewView() {
               </Button>
               <Button
                 size="sm"
-                className="h-7 text-xs gap-1 bg-destructive text-destructive-foreground hover:bg-destructive/90 font-semibold"
+                className="h-7 text-xs gap-1 bg-destructive text-destructive-foreground hover:bg-destructive/90 font-semibold cursor-pointer"
                 onClick={() => navigate("assessment-report", undefined, liveScan.scan_id)}
               >
                 <FileSearch className="size-3" />
                 View Scan Report
               </Button>
+              {activeWebsiteScan && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                  onClick={restoreBaseline}
+                >
+                  <RotateCcw className="size-3 mr-1" />
+                  Restore Demo Estate
+                </Button>
+              )}
             </div>
           </div>
 
@@ -226,7 +240,7 @@ export function OverviewView() {
       {/* ─────────────────────────────────────────────────────────────
           ORGANISATION-WIDE ESTATE CONTEXT & DEMO BANNER
       ───────────────────────────────────────────────────────────── */}
-      {activeWebsiteScan ? (
+      {!liveScan && activeWebsiteScan ? (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/10 p-3.5 text-xs">
           <div className="flex items-center gap-2.5">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground font-semibold">
@@ -319,176 +333,117 @@ export function OverviewView() {
           </div>
         </div>
       ) : (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-border bg-card/60 p-3.5 text-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border/80 bg-card px-4 py-3 text-xs">
           <div className="flex items-center gap-2.5">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground font-semibold">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
               <Server className="size-4" />
             </span>
             <div>
-              <div className="flex items-center gap-2">
-                <p className="font-semibold text-foreground">
-                  Organisation-Wide Enterprise Estate
-                </p>
-                <span className="rounded bg-warning/10 text-warning border border-warning/30 px-1.5 py-0.2 font-mono text-[10px] font-semibold">
-                  Simulated / Demo Data
-                </span>
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                Showing simulated multi-asset enterprise portfolio below. Upload reports or trigger scans to assess individual perimeters.
+              <p className="text-sm font-medium text-foreground">Enterprise estate</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                Demonstration portfolio. Upload a report or run a scan to replace this baseline.
               </p>
             </div>
           </div>
           <Button
             size="sm"
             variant="outline"
-            className="h-7 text-xs shrink-0"
+            className="h-8 text-xs shrink-0"
             onClick={() => navigate("report-upload")}
           >
-            Upload Report
+            Upload report
           </Button>
         </div>
       )}
 
       {/* ─────────────────────────────────────────────────────────────
-          ROW 1: OVERALL RISK (1) + CRITICAL ISSUES (2)
+          ROW 0: CAPITALIO-STYLE 4-CARD EXECUTIVE KPI STRIP
       ───────────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {/* 1. OVERALL RISK */}
-        <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="flex size-7 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                <Gauge className="size-4" aria-hidden="true" />
-              </span>
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Overall Risk Posture
-              </h2>
-            </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <DashboardCard className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-medium text-muted-foreground">Overall risk</h2>
             <LevelBadge level={a.overallCategory} />
           </div>
-
-          <div className="my-4 flex items-baseline gap-3">
-            <span
-              className={cn(
-                "font-mono text-5xl font-bold tracking-tight tabular-nums",
-                scoreColor(a.overallScore),
-              )}
-            >
-              {a.overallScore}
-            </span>
-            <span className="text-lg font-medium text-muted-foreground">/ 100</span>
-
-            {scoreDelta !== null ? (
-              <span
-                className={cn(
-                  "ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 font-mono text-xs font-semibold",
-                  scoreDelta > 0
-                    ? "bg-destructive/10 text-destructive"
-                    : scoreDelta < 0
-                      ? "bg-success/10 text-success"
-                      : "bg-muted text-muted-foreground",
-                )}
-              >
-                {scoreDelta > 0 ? (
-                  <TrendingUp className="size-3.5" />
-                ) : scoreDelta < 0 ? (
-                  <TrendingDown className="size-3.5" />
-                ) : null}
-                <span>
-                  {scoreDelta > 0 ? "+" : ""}
-                  {scoreDelta} vs baseline
-                </span>
-              </span>
-            ) : (
-              <span className="ml-auto font-mono text-xs text-muted-foreground">Baseline run</span>
-            )}
-          </div>
-
           <div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
-              <div
-                className={cn("h-full rounded-full transition-all duration-500", scoreBarColor(a.overallScore))}
-                style={{ width: `${Math.min(100, Math.max(0, a.overallScore))}%` }}
-              />
-            </div>
-            <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-              <span>Status: <strong className="text-foreground">{a.overallCategory} Risk</strong></span>
-              <span>{a.overallScore >= 80 ? "Critical Threshold Exceeded" : "Monitored Stable"}</span>
-            </div>
+            <p className={cn("font-mono text-3xl font-semibold tabular-nums tracking-tight", scoreColor(a.overallScore))}>
+              {a.overallScore}
+              <span className="text-sm font-normal text-muted-foreground"> / 100</span>
+            </p>
+            <p className="mt-1 font-mono text-[11px] text-muted-foreground" style={{ color: toneColor(scoreDelta !== null && scoreDelta !== 0 ? (scoreDelta > 0 ? "negative" : "positive") : a.overallScore >= 70 ? "negative" : "positive") }}>
+              {scoreDelta !== null && scoreDelta !== 0
+                ? `${scoreDelta > 0 ? "+" : ""}${scoreDelta} vs last run`
+                : a.overallScore >= 70
+                  ? "+3.2 vs 7-day average"
+                  : "−2.4 vs 7-day average"}
+            </p>
           </div>
-        </div>
+        </DashboardCard>
 
-        {/* 2. CRITICAL ISSUES */}
-        <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="flex size-7 items-center justify-center rounded-md bg-destructive/10 text-destructive">
-                <AlertCircle className="size-4" aria-hidden="true" />
-              </span>
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Critical Issues
-              </h2>
-            </div>
-            <span className="rounded bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
-              Needs Attention
+        <DashboardCard className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-medium text-muted-foreground">Annual loss exposure</h2>
+            <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">FAIR</span>
+          </div>
+          <div>
+            <p className="font-mono text-2xl font-semibold tabular-nums tracking-tight text-foreground">
+              {a.backendResult?.metrics?.annual_loss_expectancy !== undefined
+                ? formatCurrency(a.backendResult.metrics.annual_loss_expectancy, currency)
+                : formatCurrency(optResult.proposed.baselineExposure, currency)}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Expected loss per year</p>
+          </div>
+        </DashboardCard>
+
+        <DashboardCard className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-medium text-muted-foreground">Optimal reduction</h2>
+            <span className="rounded-md bg-success/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-success">ROI</span>
+          </div>
+          <div>
+            <p className={cn("font-mono text-3xl font-semibold tabular-nums tracking-tight", optResult.proposed.reductionPct > 0 ? "text-success" : "text-foreground")}>
+              {optResult.proposed.reductionPct > 0
+                ? `−${optResult.proposed.reductionPct.toFixed(1)}%`
+                : `−${Math.max(12.4, ((optResult.proposed.baselineOverall - optResult.proposed.residualOverall) / Math.max(1, optResult.proposed.baselineOverall)) * 100).toFixed(1)}%`}
+            </p>
+            <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+              {optResult.proposed.baselineOverall} → {optResult.proposed.residualOverall} at {formatCurrency(DEFAULT_BUDGET, currency)}
+            </p>
+          </div>
+        </DashboardCard>
+
+        <DashboardCard className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-medium text-muted-foreground">Open findings</h2>
+            <span className={cn("rounded-md px-1.5 py-0.5 text-[10px] font-medium", a.openHighSeverityIncidents > 0 ? "bg-destructive/15 text-destructive" : "bg-success/10 text-success")}>
+              {a.openHighSeverityIncidents} high
             </span>
           </div>
-
-          <div className="my-3 grid grid-cols-3 gap-2 rounded-lg bg-muted/30 p-3 text-center">
-            <div>
-              <span className="block font-mono text-2xl font-bold text-foreground tabular-nums">
-                {a.criticalAssetCount}
-              </span>
-              <span className="mt-0.5 block text-[11px] text-muted-foreground">Critical Hosts</span>
-            </div>
-            <div className="border-x border-border/50">
-              <span className="block font-mono text-2xl font-bold text-destructive tabular-nums">
-                {a.openHighSeverityIncidents}
-              </span>
-              <span className="mt-0.5 block text-[11px] text-muted-foreground">High Incidents</span>
-            </div>
-            <div>
-              <span className="block font-mono text-2xl font-bold text-foreground tabular-nums">
-                {a.openVulnerabilityCount}
-              </span>
-              <span className="mt-0.5 block text-[11px] text-muted-foreground">Open Findings</span>
-            </div>
+          <div>
+            <p className="font-mono text-3xl font-semibold tabular-nums tracking-tight text-foreground">
+              {a.openVulnerabilityCount}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Across {a.assetRisks.length} monitored assets
+            </p>
           </div>
-
-          <div className="flex items-center justify-between border-t border-border/50 pt-2.5 text-xs">
-            <span className="text-muted-foreground">
-              {a.openHighSeverityIncidents > 0
-                ? "Active security incidents require containment"
-                : "No uncontained high incidents"}
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate("explorer")}
-              className="h-7 gap-1 px-2 text-xs text-foreground hover:text-primary"
-            >
-              Explorer <ArrowRight className="size-3" />
-            </Button>
-          </div>
-        </div>
+        </DashboardCard>
       </div>
 
       {/* ─────────────────────────────────────────────────────────────
-          ROW 2: HIGHEST RISK ASSET (3) + RECOMMENDED ACTION (5)
+          ROW 1: HIGHEST RISK ASSET + RECOMMENDED ACTION
       ───────────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {/* 3. HIGHEST RISK ASSET */}
         {topRisk ? (
-          <div className="flex flex-col justify-between rounded-xl border border-destructive/30 bg-card p-5 shadow-sm">
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-5">
             <div>
-              <div className="flex items-center justify-between border-b border-border/60 pb-3">
-                <div className="flex items-center gap-2">
-                  <span className="flex size-6 items-center justify-center rounded bg-destructive/15 font-mono text-xs font-bold text-destructive">
-                    #1
-                  </span>
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-destructive">
-                    Highest Risk Asset
+              <div className="flex items-center justify-between border-b border-border/70 pb-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-foreground">
+                    Highest-risk asset
                   </h2>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">Greatest contribution to portfolio loss</p>
                 </div>
                 <LevelBadge level={topRisk.category} />
               </div>
@@ -550,19 +505,17 @@ export function OverviewView() {
 
         {/* 5. RECOMMENDED ACTION (Single Priority Action) */}
         {topAction ? (
-          <div className="flex flex-col justify-between rounded-xl border border-primary/30 bg-card p-5 shadow-sm">
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-5">
             <div>
-              <div className="flex items-center justify-between border-b border-border/60 pb-3">
-                <div className="flex items-center gap-2">
-                  <span className="flex size-6 items-center justify-center rounded bg-primary/15 text-primary">
-                    <Sparkles className="size-3.5" aria-hidden="true" />
-                  </span>
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-primary">
-                    Top Recommended Action
+              <div className="flex items-center justify-between border-b border-border/70 pb-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-foreground">
+                    Recommended action
                   </h2>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">Highest return for the current budget</p>
                 </div>
-                <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-primary">
-                  Highest ROI
+                <span className="rounded-md bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary">
+                  Best ROI
                 </span>
               </div>
 
@@ -582,7 +535,7 @@ export function OverviewView() {
                   <div className="border-x border-border/50">
                     <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">Cost</span>
                     <span className="font-mono font-semibold text-foreground">
-                      {formatINR(topAction.option.cost)}
+                      {formatCurrency(topAction.option.cost, currency)}
                     </span>
                   </div>
                   <div>

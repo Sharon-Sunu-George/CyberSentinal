@@ -3,20 +3,20 @@
 import { useState } from "react"
 import {
   AlertCircle,
+  ArrowLeft,
   BrainCircuit,
   FileCode,
   FileSpreadsheet,
   FileText,
-  Home,
   ImageIcon,
-  Loader2,
   RotateCcw,
   Shield,
+  ShieldCheck,
   Upload,
   UploadCloud,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DashboardCard, DetailHeader, DetailTag } from "@/components/watermelon/capitalio-dashboard/components/capitalio/shared"
 import { useAppState } from "@/components/app/app-state"
 import { apiClient } from "@/lib/api-client"
 
@@ -96,84 +96,89 @@ export function ReportUploadView() {
   }
 
   return (
-    <div className="flex flex-col max-w-4xl mx-auto pt-10 md:pt-14 px-4 pb-16">
-      {/* Top Header with Back to Home in Top Right Corner */}
-      <div className="flex items-start justify-between gap-4 border-b pb-5">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-primary font-semibold text-lg md:text-xl">
-            <UploadCloud className="size-5" />
-            <span>Security Scanner & Document Ingestion</span>
-          </div>
-          <p className="text-xs text-muted-foreground max-w-xl leading-relaxed">
+    <div className="capitalio-dashboard flex min-h-svh w-full flex-col bg-background text-foreground">
+      {/* Top Header Bar */}
+      <header className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between border-b border-border/80 px-4 md:px-6">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => navigate("landing")}
+          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+        >
+          <ArrowLeft className="size-4" />
+          Back to Home
+        </Button>
+
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="size-4 text-primary" />
+          <span className="text-xs font-semibold text-foreground">CyberSentinel AI</span>
+          <span className="text-xs text-muted-foreground hidden sm:inline">· Document Intelligence</span>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => navigate("overview")}
+          className="h-8 text-xs cursor-pointer"
+        >
+          Executive Overview
+        </Button>
+      </header>
+
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 md:px-6">
+        <div className="flex flex-col gap-1 border-b border-indigo-400/15 pb-5">
+          <span className="font-mono text-[11px] uppercase tracking-widest text-indigo-300/80">
+            DOCUMENT INTELLIGENCE // INGESTION
+          </span>
+          <h1 className="text-2xl font-semibold tracking-tight text-white">
+            Security Scanner &amp; Document Ingestion
+          </h1>
+          <p className="text-xs text-muted-foreground max-w-2xl leading-relaxed">
             Upload vulnerability scan results, penetration testing documents, or compliance audits to ingest live findings directly into the Executive Overview dashboard.
           </p>
         </div>
 
-        <div className="shrink-0">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              if (typeof window !== "undefined") {
-                window.location.href = "/"
-              }
-            }}
-            className="text-xs gap-1.5 shadow-sm"
-          >
-            <Home className="size-3.5 text-primary" />
-            Back to Home
-          </Button>
+      {/* Single Primary Luminous Glass Surface */}
+      <div className="rounded-2xl border border-indigo-400/20 bg-[#080A14]/90 divide-y divide-indigo-400/15 overflow-hidden">
+        {/* Supported Formats Inline Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-indigo-400/15 text-xs">
+          <div className="p-3.5">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-emerald-400 block">CSV &amp; JSON</span>
+            <span className="text-[11px] text-muted-foreground mt-0.5 block">FAIR &amp; Vuln tables</span>
+          </div>
+          <div className="p-3.5">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-indigo-300 block">TXT &amp; DOCX</span>
+            <span className="text-[11px] text-muted-foreground mt-0.5 block">Word &amp; Pentest notes</span>
+          </div>
+          <div className="p-3.5">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-rose-400 block">PDF Reports</span>
+            <span className="text-[11px] text-muted-foreground mt-0.5 block">Vector &amp; Scanned</span>
+          </div>
+          <div className="p-3.5">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-amber-400 block">PNG / JPG</span>
+            <span className="text-[11px] text-muted-foreground mt-0.5 block">Tesseract OCR</span>
+          </div>
         </div>
-      </div>
 
-      {/* Main Content pushed down slightly */}
-      <div className="mt-7 flex flex-col gap-6">
-
-      {/* Supported Formats Banner */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-        <div className="flex items-center gap-1.5 rounded-md border bg-card p-2">
-          <FileSpreadsheet className="size-3.5 text-emerald-500 shrink-0" />
-          <div className="truncate">
-            <span className="font-semibold block text-[11px]">CSV & JSON</span>
-            <span className="text-[10px] text-muted-foreground">FAIR & Vulnerability tables</span>
+        {/* Upload Drop Zone */}
+        <div className="px-6 py-4 flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-sm font-medium text-white">
+              {isAnalyzing ? "Ingesting & Quantifying Document" : "Select or Drop Document"}
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {isAnalyzing
+                ? "Running deterministic FAIR quantification engine on extracted findings."
+                : "Up to 25MB · Treated as untrusted data without execution"}
+            </p>
           </div>
+          <span className="font-mono text-[11px] text-indigo-300 border border-indigo-400/20 bg-indigo-500/10 px-2.5 py-1 rounded-full shrink-0">
+            Max 25MB
+          </span>
         </div>
-        <div className="flex items-center gap-1.5 rounded-md border bg-card p-2">
-          <FileText className="size-3.5 text-blue-500 shrink-0" />
-          <div className="truncate">
-            <span className="font-semibold block text-[11px]">TXT & DOCX</span>
-            <span className="text-[10px] text-muted-foreground">Word docs & Pentest notes</span>
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5 rounded-md border bg-card p-2">
-          <FileCode className="size-3.5 text-purple-500 shrink-0" />
-          <div className="truncate">
-            <span className="font-semibold block text-[11px]">PDF Reports</span>
-            <span className="text-[10px] text-muted-foreground">Vector & Scanned PDFs</span>
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5 rounded-md border bg-card p-2">
-          <ImageIcon className="size-3.5 text-amber-500 shrink-0" />
-          <div className="truncate">
-            <span className="font-semibold block text-[11px]">PNG / JPG</span>
-            <span className="text-[10px] text-muted-foreground">Windows / Tesseract OCR</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Upload Drop Zone Card - Primary Focus */}
-      <Card className="border-primary/20 bg-card">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-semibold">
-            {isAnalyzing ? "Ingesting & Quantifying Document" : "Select or Drop Document"}
-          </CardTitle>
-          <CardDescription className="text-xs">
-            {isAnalyzing
-              ? "Running deterministic FAIR quantification engine on extracted findings."
-              : "Supported formats: JSON, CSV, TXT, Word (.docx), PDF, PNG, JPG/JPEG (Up to 25MB). Uploads are safely treated as untrusted data without execution."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+        <div className="p-6">
           {isAnalyzing ? (
             /* Calculating Active State - Quantifying Financial Cyber Risk */
             <div className="flex flex-col items-center justify-center py-10 px-4 space-y-5 max-w-md mx-auto text-center">
@@ -300,8 +305,8 @@ export function ReportUploadView() {
               )}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
       </div>
     </div>
   )

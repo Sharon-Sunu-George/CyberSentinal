@@ -1,5 +1,7 @@
 "use client"
 
+import type { CSSProperties } from "react"
+import { SidebarProvider } from "@/components/ui/sidebar"
 import { AppStateProvider, useAppState } from "@/components/app/app-state"
 import { Sidebar } from "@/components/app/sidebar"
 import { Topbar } from "@/components/app/topbar"
@@ -55,11 +57,15 @@ function DashboardContent() {
     )
   }
 
-  // Main application layout: render with full sidebar and topbar
+  // Main application layout: Capitalio-powered SidebarProvider + Topbar + Workspace
   return (
-    <div className="flex min-h-svh bg-background text-foreground">
+    <SidebarProvider
+      defaultOpen
+      className="capitalio-dashboard min-h-svh bg-background text-foreground"
+      style={{ "--sidebar-width": "16.75rem" } as CSSProperties}
+    >
       <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col bg-background">
         <Topbar />
         <main className="flex-1 p-4 lg:p-6">
           {view === "dashboard" && <DashboardView />}
@@ -74,7 +80,7 @@ function DashboardContent() {
           {view === "settings" && <SettingsView />}
         </main>
       </div>
-    </div>
+    </SidebarProvider>
   )
 }
 

@@ -7,6 +7,7 @@ import { TrendingDown, TrendingUp } from "lucide-react"
 import { useAppState } from "@/components/app/app-state"
 import { DemoTag, LevelBadge, scoreColor } from "@/components/app/badges"
 import { Panel } from "@/components/app/panel"
+import { DashboardChartTooltip } from "@/components/watermelon/capitalio-dashboard/components/capitalio/shared"
 
 function formatISTDay(date: Date): string {
   return new Intl.DateTimeFormat("en-US", {
@@ -120,8 +121,8 @@ export function RiskTrend({ className }: { className?: string }) {
           <AreaChart data={data} margin={{ left: -16, right: 12, top: 10, bottom: 0 }}>
             <defs>
               <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--high)" stopOpacity={0.3} />
-                <stop offset="100%" stopColor="var(--high)" stopOpacity={0.0} />
+                <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.25} />
+                <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0.0} />
               </linearGradient>
             </defs>
             <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
@@ -150,36 +151,30 @@ export function RiskTrend({ className }: { className?: string }) {
               }}
             />
             <Tooltip
-content={({ active, payload }) => {
+              cursor={false}
+              content={({ active, payload }) => {
                 if (!active || !payload || !payload.length) return null
                 const item = payload[0].payload as { day: string; score: number; isSimulated: boolean }
                 return (
-                  <div className="rounded-md border bg-popover p-2.5 text-xs shadow-md">
-                    <p className="font-semibold text-foreground">{item.day} (IST)</p>
-                    <p className="text-muted-foreground mt-0.5">
-                      Risk Score: <strong className="font-mono text-foreground">{item.score}/100</strong>
-                    </p>
-                    <p className="text-[10px] mt-1 font-mono">
-                      {item.isSimulated ? (
-                        <span className="text-amber-500 font-medium">● Simulated Historical Baseline</span>
-                      ) : (
-                        <span className="text-emerald-500 font-medium">
-                          ● {activeReport ? "Actual Report Assessment" : "Current Assessment"}
-                        </span>
-                      )}
-                    </p>
-                  </div>
+                  <DashboardChartTooltip
+                    active={active}
+                    label={`${item.day} (IST) · ${item.isSimulated ? "Baseline" : activeReport ? "Report" : "Current"}`}
+                    payload={payload as readonly { name?: string; value?: number | string; color?: string; dataKey?: string | number }[]}
+                    names={{ score: "Risk Score" }}
+                    colors={{ score: "var(--chart-1)" }}
+                    valueFormatter={(val) => `${val} / 100`}
+                  />
                 )
               }}
             />
             <Area
               type="monotone"
               dataKey="score"
-              stroke="var(--high)"
-              strokeWidth={2.5}
+              stroke="var(--chart-1)"
+              strokeWidth={2.25}
               fill="url(#trendFill)"
-dot={{ r: 3.5, fill: "var(--high)", strokeWidth: 0 }}
-              activeDot={{ r: 5 }}
+              dot={{ r: 3.5, fill: "var(--chart-1)", strokeWidth: 0 }}
+              activeDot={{ r: 5, fill: "var(--chart-1)" }}
               isAnimationActive={true}
               animationDuration={600}
               animationEasing="ease-out"

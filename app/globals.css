@@ -1,15 +1,16 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "../components/watermelon/capitalio-dashboard/dashboard.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-sans: var(--font-fira-sans);
+  --font-mono: var(--font-fira-code);
+  --font-heading: var(--font-fira-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -52,42 +53,44 @@
 }
 
 :root,
-.dark {
-  --background: oklch(0.16 0.01 250);
-  --foreground: oklch(0.96 0.005 250);
-  --card: oklch(0.2 0.012 250);
-  --card-foreground: oklch(0.96 0.005 250);
-  --popover: oklch(0.2 0.012 250);
-  --popover-foreground: oklch(0.96 0.005 250);
-  --primary: oklch(0.8 0.15 165);
-  --primary-foreground: oklch(0.18 0.02 165);
-  --secondary: oklch(0.25 0.012 250);
-  --secondary-foreground: oklch(0.96 0.005 250);
-  --muted: oklch(0.25 0.012 250);
-  --muted-foreground: oklch(0.68 0.015 250);
-  --accent: oklch(0.26 0.014 250);
-  --accent-foreground: oklch(0.96 0.005 250);
-  --destructive: oklch(0.66 0.2 25);
-  --warning: oklch(0.8 0.15 75);
-  --high: oklch(0.74 0.16 50);
-  --success: oklch(0.78 0.14 160);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 13%);
-  --ring: oklch(0.8 0.15 165);
-  --chart-1: oklch(0.8 0.15 165);
-  --chart-2: oklch(0.66 0.2 25);
-  --chart-3: oklch(0.8 0.15 75);
-  --chart-4: oklch(0.7 0.12 240);
-  --chart-5: oklch(0.55 0.02 250);
+.dark,
+.dark .capitalio-dashboard,
+.capitalio-dashboard.dark {
+  --background: #04050A;
+  --foreground: #F8FAFC;
+  --card: rgba(11, 13, 24, 0.88);
+  --card-foreground: #F8FAFC;
+  --popover: #090B14;
+  --popover-foreground: #F8FAFC;
+  --primary: #6366F1;
+  --primary-foreground: #F8FAFC;
+  --secondary: rgba(255, 255, 255, 0.07);
+  --secondary-foreground: #E4E4E7;
+  --muted: rgba(255, 255, 255, 0.05);
+  --muted-foreground: #94A3B8;
+  --accent: rgba(99, 102, 241, 0.16);
+  --accent-foreground: #EEF2FF;
+  --destructive: oklch(0.64 0.2 25);
+  --warning: oklch(0.79 0.15 75);
+  --high: oklch(0.73 0.17 48);
+  --success: oklch(0.74 0.15 162);
+  --border: rgba(129, 140, 248, 0.18);
+  --input: rgba(129, 140, 248, 0.22);
+  --ring: rgba(99, 102, 241, 0.50);
+  --chart-1: #818CF8;
+  --chart-2: oklch(0.64 0.2 25);
+  --chart-3: oklch(0.79 0.15 75);
+  --chart-4: #34D399;
+  --chart-5: #64748B;
   --radius: 0.5rem;
-  --sidebar: oklch(0.18 0.011 250);
-  --sidebar-foreground: oklch(0.96 0.005 250);
-  --sidebar-primary: oklch(0.8 0.15 165);
-  --sidebar-primary-foreground: oklch(0.18 0.02 165);
-  --sidebar-accent: oklch(0.25 0.012 250);
-  --sidebar-accent-foreground: oklch(0.96 0.005 250);
-  --sidebar-border: oklch(1 0 0 / 9%);
-  --sidebar-ring: oklch(0.8 0.15 165);
+  --sidebar: #030408;
+  --sidebar-foreground: #E2E8F0;
+  --sidebar-primary: #818CF8;
+  --sidebar-primary-foreground: #0B0F1A;
+  --sidebar-accent: rgba(99, 102, 241, 0.14);
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: rgba(129, 140, 248, 0.14);
+  --sidebar-ring: rgba(99, 102, 241, 0.50);
 }
 
 @layer base {
@@ -96,8 +99,19 @@
   }
   body {
     @apply bg-background text-foreground;
+    background-color: #04050A;
+    background-image: radial-gradient(ellipse 75% 45% at 50% -10%, rgba(79, 70, 229, 0.16), transparent 70%);
+    background-attachment: fixed;
   }
   html {
     @apply font-sans;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

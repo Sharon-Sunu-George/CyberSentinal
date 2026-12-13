@@ -1,38 +1,41 @@
 "use client"
 
 import { useState } from "react"
+import { AnimatePresence, motion } from "motion/react"
 import {
   ArrowLeft,
   ArrowRight,
   BrainCircuit,
   Building2,
   CheckCircle2,
-  CircleHelp,
+  Cloud,
   Database,
-  ExternalLink,
+  Factory,
   Flame,
   Globe,
   HelpCircle,
   Info,
-  Loader2,
-  Lock,
+  Landmark,
   RotateCcw,
-  Server,
   Settings,
   Shield,
   ShieldAlert,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
+  Stethoscope,
   Zap,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
+import HoldButton from "@/components/kokonutui/hold-button"
 import { useAppState } from "@/components/app/app-state"
 import { apiClient } from "@/lib/api-client"
 import { formatCurrency, formatINR } from "@/lib/format"
+import { FairCalibrationRail } from "./risk-assessment/fair-calibration-rail"
 
 // Types
 export interface SecurityControlConfig {
@@ -187,12 +190,30 @@ const ASSET_TYPE_PRESETS = [
   "CI/CD Pipeline / Source Code",
 ]
 
+const LUMINOUS_PANEL_STYLE = {
+  background:
+    "radial-gradient(125% 85% at 50% 100%, rgba(99, 102, 241, 0.22) 0%, rgba(16, 18, 36, 0.86) 55%, rgba(8, 10, 18, 0.96) 100%)",
+  boxShadow:
+    "inset 0 1px 0 0 rgba(255, 255, 255, 0.15), 0 20px 50px -20px rgba(79, 70, 229, 0.22)",
+} as const
+
+const ACTIVE_TILE_CLASS =
+  "border-indigo-400/50 bg-indigo-500/[0.10] text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]"
+const INACTIVE_TILE_CLASS =
+  "border-white/[0.08] bg-white/[0.02] text-zinc-300 hover:border-indigo-400/30 hover:bg-white/[0.04]"
+
 export function RiskAssessmentView() {
   const { navigate, recordRiskAssessment, currency } = useAppState()
 
   // Wizard state: 1 to 4 are form steps, 5 is Review, 6 is Calculation/Analysis transition
   const [currentStep, setCurrentStep] = useState<number>(1)
+  const [direction, setDirection] = useState<number>(1)
   const [data, setData] = useState<WizardAssessmentData>(DEFAULT_WIZARD_DATA)
+
+  const goToStep = (nextStep: number) => {
+    setDirection(nextStep >= currentStep ? 1 : -1)
+    setCurrentStep(nextStep)
+  }
 
   // Step-level validation errors
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -340,18 +361,19 @@ export function RiskAssessmentView() {
 
   const handleNext = () => {
     if (validateStep(currentStep)) {
-      setCurrentStep((prev) => Math.min(prev + 1, 5))
+      goToStep(Math.min(currentStep + 1, 5))
     }
   }
 
   const handleBack = () => {
     setErrors({})
-    setCurrentStep((prev) => Math.max(prev - 1, 1))
+    goToStep(Math.max(currentStep - 1, 1))
   }
 
   const handleReset = () => {
     setData(DEFAULT_WIZARD_DATA)
     setErrors({})
+    setDirection(-1)
     setCurrentStep(1)
     setCalculationError(null)
   }
@@ -402,8 +424,77 @@ export function RiskAssessmentView() {
       setCalcStatusMessage("Quantification complete! Calibrating dashboard and recording activity…")
       await new Promise((res) => setTimeout(res, 400))
 
+      // Build dataset reflecting the user's wizard inputs so Overview/Explorer match accurately
+      const exposureMap: Record<WizardAssessmentData["internet_exposure"], "Internet-facing" | "Internal"> = {
+        "Internet-facing": "Internet-facing",
+        "Internally accessible": "Internal",
+        "Isolated / Air-gapped": "Internal",
+      }
+      const assetTypeMap: Record<string, "Web Server" | "Database" | "API Gateway" | "Identity Server" | "Backup System" | "Application Server" | "Network Appliance"> = {
+        "Web Application": "Web Server",
+        "Database": "Database",
+        "API Gateway": "API Gateway",
+        "Identity Provider": "Identity Server",
+        "Backup System": "Backup System",
+        "Network Appliance": "Network Appliance",
+      }
+      const sevCvssMap: Record<WizardAssessmentData["scanner_finding_severity"], number> = {
+        Critical: 9.2,
+        High: 7.5,
+        Medium: 5.4,
+        Low: 2.5,
+        None: 0,
+      }
+      const hasFindings = data.has_known_vulnerabilities && data.scanner_finding_severity !== "None"
+      const incidentCount =
+        data.recent_incident_history === "Active incident or breach within 12m"
+          ? 2
+          : data.recent_incident_history === "Minor probe / thwarted"
+          ? 1
+          : 0
+
+      const wizardAssetId = "asset-wizard-1"
+      const wizardDataset = {
+        assets: [
+          {
+            id: wizardAssetId,
+            name: data.asset_name.trim() || "Assessed Business Asset",
+            type: assetTypeMap[data.asset_type] || "Application Server",
+            owner: data.org_name.trim() || "SecOps / Engineering",
+            criticality: data.business_criticality,
+            exposure: exposureMap[data.internet_exposure],
+            threatEvidence: Math.min(1, Math.max(0.1, data.vulnerability_probability)),
+            openHighSeverityIncidents: incidentCount,
+            openVulnerabilityCount: hasFindings ? 1 : 0,
+            controls: {
+              mfa: (data.security_controls.mfa ? "Active" : "Missing") as "Active" | "Missing",
+              edr: (data.security_controls.edr ? "Active" : "Missing") as "Active" | "Missing",
+              patching: (data.security_controls.patching ? "Active" : "Missing") as "Active" | "Missing",
+              segmentation: (data.security_controls.segmentation ? "Active" : "Missing") as "Active" | "Missing",
+              backup: (data.security_controls.backup ? "Active" : "Missing") as "Active" | "Missing",
+            },
+          },
+        ],
+        vulnerabilities: hasFindings
+          ? [
+              {
+                id: "vuln-wizard-1",
+                demoId: `${data.scanner_finding_severity.toUpperCase()}-01`,
+                title: data.known_vulnerabilities_details.trim() || `${data.scanner_finding_severity} vulnerability reported on ${data.asset_name}`,
+                assetId: wizardAssetId,
+                cvss: sevCvssMap[data.scanner_finding_severity],
+                exploitStatus: (data.scanner_finding_severity === "Critical" ? "Public PoC" : "None known") as "Public PoC" | "None known",
+                patchAvailable: true,
+                remediated: false,
+                lastAssessed: new Date().toISOString(),
+                remediation: backendResponse.recommendation || "Apply vendor patch and enforce compensating controls.",
+              },
+            ]
+          : [],
+      }
+
       // Record in app state
-      recordRiskAssessment(backendResponse)
+      recordRiskAssessment(backendResponse, wizardDataset)
 
       // Navigate to overview dashboard
       navigate("overview")
@@ -420,34 +511,42 @@ export function RiskAssessmentView() {
   const wizardProgressPercent = Math.min(100, Math.round(((currentStep - 1) / 4) * 100))
 
   return (
-    <div className="flex min-h-svh w-full flex-col items-center justify-start p-4 md:p-8 bg-background">
-      <div className="w-full max-w-4xl space-y-6">
+    <div className="capitalio-dashboard relative flex min-h-svh w-full flex-col items-center justify-start overflow-hidden bg-[#04050A] p-4 md:p-8 text-foreground">
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse 70% 40% at 50% -5%, rgba(79, 70, 229, 0.18), transparent 70%)",
+        }}
+        aria-hidden="true"
+      />
+      <div className="relative z-10 w-full max-w-6xl space-y-6">
         {/* Top Header Bar */}
-        <div className="flex items-center justify-between border-b pb-4">
+        <div className="flex items-center justify-between border-b border-border/80 pb-4">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={() => navigate("landing")}
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
           >
             <ArrowLeft className="size-4" />
             Back to Home
           </Button>
 
           <div className="flex items-center gap-2">
-            <span className="flex size-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-xs font-semibold text-foreground">CyberQuant Guided Assessment</span>
-            <span className="text-xs text-muted-foreground hidden sm:inline">· Adaptive Risk Wizard</span>
+            <span className="flex size-2 rounded-full bg-success animate-pulse" />
+            <span className="text-xs font-semibold text-foreground">CyberSentinel Guided Assessment</span>
+            <span className="text-xs text-muted-foreground hidden sm:inline">· FAIR Risk Wizard</span>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={() => setShowHelp(!showHelp)}
-              className="text-xs text-muted-foreground hover:text-foreground"
+              className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
               title="Toggle Security Glossary & Help"
             >
               <HelpCircle className="size-4" />
@@ -457,7 +556,7 @@ export function RiskAssessmentView() {
               variant="ghost"
               size="sm"
               onClick={() => navigate("settings")}
-              className="text-xs text-muted-foreground hover:text-foreground"
+              className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
               title="Settings"
             >
               <Settings className="size-4" />
@@ -465,22 +564,19 @@ export function RiskAssessmentView() {
           </div>
         </div>
 
-        {/* Wizard Header & Progress Indicator (Steps 1 to 5) */}
+        {/* Wizard Header & Progress Indicator (Unboxed directly on #04050A canvas) */}
         {currentStep <= 5 && (
-          <div className="space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div className="space-y-4 border-b border-indigo-400/15 pb-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
-                <div className="flex items-center gap-2 text-primary font-semibold text-lg">
-                  <BrainCircuit className="size-5" />
-                  <span>
-                    {currentStep === 1 && "Step 1: Organisation Profile"}
-                    {currentStep === 2 && "Step 2: Critical Asset Profile & Exposure"}
-                    {currentStep === 3 && "Step 3: Security Posture & Control Hygiene"}
-                    {currentStep === 4 && "Step 4: Threat Frequency & Financial Loss Assumptions"}
-                    {currentStep === 5 && "Assessment Review & Model Verification"}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <h1 className="text-2xl font-semibold tracking-tight text-white">
+                  {currentStep === 1 && "Organisation Profile"}
+                  {currentStep === 2 && "Critical Asset Profile & Exposure"}
+                  {currentStep === 3 && "Security Posture & Control Hygiene"}
+                  {currentStep === 4 && "Threat Frequency & Financial Loss"}
+                  {currentStep === 5 && "Assessment Review & Verification"}
+                </h1>
+                <p className="text-xs text-muted-foreground mt-1">
                   {currentStep === 1 && "Define the operating enterprise context, industry sector, and core business scope."}
                   {currentStep === 2 && "Specify the primary asset at risk, business criticality, exposure, and boundaries."}
                   {currentStep === 3 && "Report active security controls, vulnerability status, and defensive capabilities."}
@@ -490,36 +586,45 @@ export function RiskAssessmentView() {
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <Badge variant="outline" className="font-mono text-xs border-primary/30 text-primary">
-                  {currentStep <= 4 ? `Step ${currentStep} of 4` : "Final Review"}
-                </Badge>
-                <Button
+                <span className="font-mono text-xs text-indigo-300 border border-indigo-400/20 bg-indigo-500/10 px-2.5 py-1 rounded-full">
+                  Step {currentStep} of 5
+                </span>
+                <HoldButton
                   type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleReset}
-                  className="h-7 text-xs text-muted-foreground hover:text-foreground"
+                  variant="grey"
+                  holdDuration={750}
+                  holdingLabel="Resetting…"
+                  completeLabel="Reset"
+                  onHoldComplete={handleReset}
+                  className="h-7 min-w-0 px-3 text-xs rounded-full cursor-pointer"
                 >
-                  <RotateCcw className="size-3 mr-1" />
-                  Reset
-                </Button>
+                  Hold to Reset
+                </HoldButton>
               </div>
             </div>
 
-            {/* Custom Visual Progress Bar */}
-            <div className="space-y-1">
-              <div className="h-1.5 w-full bg-secondary/60 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-primary transition-all duration-300 ease-out"
-                  style={{ width: `${wizardProgressPercent}%` }}
-                />
+            {/* 5-Step Segmented Progress Bar with layoutId glide */}
+            <div className="space-y-2">
+              <div className="grid grid-cols-5 gap-1.5">
+                {[1, 2, 3, 4, 5].map((step) => (
+                  <div key={step} className="relative h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                    {step < currentStep && <div className="h-full w-full bg-indigo-400/50 rounded-full" />}
+                    {step === currentStep && (
+                      <motion.div
+                        layoutId="activeStepBar"
+                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                        className="h-full w-full bg-indigo-400 rounded-full"
+                      />
+                    )}
+                  </div>
+                ))}
               </div>
-              <div className="flex justify-between text-[11px] text-muted-foreground px-0.5">
-                <span className={currentStep >= 1 ? "text-primary font-medium" : ""}>1. Organisation</span>
-                <span className={currentStep >= 2 ? "text-primary font-medium" : ""}>2. Asset</span>
-                <span className={currentStep >= 3 ? "text-primary font-medium" : ""}>3. Controls</span>
-                <span className={currentStep >= 4 ? "text-primary font-medium" : ""}>4. Financials</span>
-                <span className={currentStep === 5 ? "text-primary font-medium" : ""}>5. Review</span>
+              <div className="flex justify-between font-mono text-[11px] text-muted-foreground px-0.5">
+                <span className={currentStep >= 1 ? "text-zinc-200 font-medium" : ""}>1. Organisation</span>
+                <span className={currentStep >= 2 ? "text-zinc-200 font-medium" : ""}>2. Asset</span>
+                <span className={currentStep >= 3 ? "text-zinc-200 font-medium" : ""}>3. Controls</span>
+                <span className={currentStep >= 4 ? "text-zinc-200 font-medium" : ""}>4. Financials</span>
+                <span className={currentStep === 5 ? "text-zinc-200 font-medium" : ""}>5. Review</span>
               </div>
             </div>
           </div>
@@ -563,84 +668,36 @@ export function RiskAssessmentView() {
           </div>
         )}
 
+        {/* 2-Column Interactive Split Workspace */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-7 space-y-5">
+            <AnimatePresence mode="wait" custom={direction}>
+              <motion.div
+                key={currentStep}
+                custom={direction}
+                initial={{ opacity: 0, x: direction * 18 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: direction * -18 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
         {/* ============================================================== */}
-        {/* STEP 1: ORGANISATION PROFILE                                   */}
+        {/* STEP 1: ORGANISATION PROFILE (UNBOXED ON #04050A)              */}
         {/* ============================================================== */}
         {currentStep === 1 && (
-          <Card className="border-border shadow-sm">
-            <CardHeader className="pb-3 border-b">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-md bg-primary/10 text-primary">
-                  <Building2 className="size-4" />
-                </div>
-                <div>
-                  <CardTitle className="text-sm font-semibold">Organisation Profile</CardTitle>
-                  <CardDescription className="text-xs">
-                    Establish the target business context and core industry environment.
-                  </CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-5 pt-4">
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Org Name */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-medium text-foreground">
-                    Organisation Name <span className="text-destructive">*</span>
+                    Organisation Name <span className="text-zinc-400">*</span>
                   </label>
-                  {errors.org_name && <span className="text-[11px] text-destructive">{errors.org_name}</span>}
+                  {errors.org_name && <span className="text-[11px] text-zinc-300">{errors.org_name}</span>}
                 </div>
                 <Input
                   value={data.org_name}
                   onChange={(e) => updateData("org_name", e.target.value)}
                   placeholder="e.g., FinSecure Technologies"
-                  className={errors.org_name ? "border-destructive focus-visible:ring-destructive" : ""}
-                />
-              </div>
-
-              {/* Industry Selection with Chips */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-foreground">
-                    Industry Sector <span className="text-destructive">*</span>
-                  </label>
-                  {errors.industry_type && <span className="text-[11px] text-destructive">{errors.industry_type}</span>}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {INDUSTRY_PRESETS.map((ind) => (
-                    <button
-                      key={ind}
-                      type="button"
-                      onClick={() => updateData("industry_type", ind)}
-                      className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
-                        data.industry_type === ind
-                          ? "bg-primary text-primary-foreground border-primary font-medium"
-                          : "bg-secondary/40 text-muted-foreground border-border hover:bg-secondary hover:text-foreground"
-                      }`}
-                    >
-                      {ind}
-                    </button>
-                  ))}
-                </div>
-                <Input
-                  value={data.industry_type}
-                  onChange={(e) => updateData("industry_type", e.target.value)}
-                  placeholder="Or enter a custom industry sector…"
-                  className="text-xs mt-1"
-                />
-              </div>
-
-              {/* Business Description */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-foreground">
-                  Brief Business Description <span className="text-muted-foreground font-normal">(Optional context)</span>
-                </label>
-                <Textarea
-                  rows={2}
-                  value={data.org_description}
-                  onChange={(e) => updateData("org_description", e.target.value)}
-                  placeholder="Briefly describe what your organization does and who you serve..."
-                  className="text-xs resize-none"
                 />
               </div>
 
@@ -648,934 +705,781 @@ export function RiskAssessmentView() {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-medium text-foreground">
-                    Main Business System / Scope to Assess <span className="text-destructive">*</span>
+                    Main Business System / Scope <span className="text-zinc-400">*</span>
                   </label>
                   {errors.main_business_asset && (
-                    <span className="text-[11px] text-destructive">{errors.main_business_asset}</span>
+                    <span className="text-[11px] text-zinc-300">{errors.main_business_asset}</span>
                   )}
                 </div>
                 <Input
                   value={data.main_business_asset}
                   onChange={(e) => {
                     updateData("main_business_asset", e.target.value)
-                    // Autofill asset_name if user hasn't edited it yet
                     if (data.asset_name === data.main_business_asset || data.asset_name === DEFAULT_WIZARD_DATA.asset_name) {
                       updateData("asset_name", e.target.value)
                     }
                   }}
                   placeholder="e.g., Customer Core Banking & PII Database"
-                  className={errors.main_business_asset ? "border-destructive focus-visible:ring-destructive" : ""}
                 />
-                <p className="text-[11px] text-muted-foreground">
-                  In Step 2, we will focus specifically on this asset&apos;s boundaries, criticality, and financial valuation.
-                </p>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+
+            {/* 2-Column Compact Typographic Industry Sector Grid */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-medium text-foreground">
+                  Industry Sector <span className="text-zinc-400">*</span>
+                </label>
+                {errors.industry_type && <span className="text-[11px] text-zinc-300">{errors.industry_type}</span>}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {INDUSTRY_PRESETS.map((sector) => {
+                  const selected = data.industry_type === sector
+                  return (
+                    <motion.button
+                      key={sector}
+                      type="button"
+                      whileTap={{ scale: 0.985 }}
+                      onClick={() => updateData("industry_type", sector)}
+                      className={`flex items-center gap-2.5 rounded-lg border px-3.5 py-2 text-left transition-all duration-150 cursor-pointer ${
+                        selected ? ACTIVE_TILE_CLASS : INACTIVE_TILE_CLASS
+                      }`}
+                    >
+                      <span
+                        className={`size-1.5 rounded-full shrink-0 transition-colors ${
+                          selected ? "bg-indigo-400" : "bg-zinc-600"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="text-xs font-medium truncate">{sector}</span>
+                    </motion.button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Business Description */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-foreground">
+                Brief Business Description <span className="text-muted-foreground font-normal">(Optional context)</span>
+              </label>
+              <Textarea
+                rows={2}
+                value={data.org_description}
+                onChange={(e) => updateData("org_description", e.target.value)}
+                placeholder="Briefly describe what your organization does and who you serve..."
+                className="text-xs resize-none"
+              />
+            </div>
+          </div>
         )}
 
         {/* ============================================================== */}
-        {/* STEP 2: CRITICAL ASSET PROFILE & EXPOSURE                     */}
+        {/* STEP 2: CRITICAL ASSET PROFILE & EXPOSURE (UNBOXED)            */}
         {/* ============================================================== */}
         {currentStep === 2 && (
-          <Card className="border-border shadow-sm">
-            <CardHeader className="pb-3 border-b">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-md bg-primary/10 text-primary">
-                  <Database className="size-4" />
-                </div>
-                <div>
-                  <CardTitle className="text-sm font-semibold">Critical Asset Profile & Boundaries</CardTitle>
-                  <CardDescription className="text-xs">
-                    Define the technical asset, operational criticality, exposure surface, and estimated value.
-                  </CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-5 pt-4">
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Asset Name */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-medium text-foreground">
-                    Primary Asset Name <span className="text-destructive">*</span>
+                    Primary Asset Name <span className="text-zinc-400">*</span>
                   </label>
-                  {errors.asset_name && <span className="text-[11px] text-destructive">{errors.asset_name}</span>}
+                  {errors.asset_name && <span className="text-[11px] text-zinc-300">{errors.asset_name}</span>}
                 </div>
                 <Input
                   value={data.asset_name}
                   onChange={(e) => updateData("asset_name", e.target.value)}
                   placeholder="e.g., Customer Core Banking & PII Database"
-                  className={errors.asset_name ? "border-destructive" : ""}
                 />
               </div>
 
-              {/* Asset Type Selector */}
-              <div className="space-y-2">
+              {/* Asset Valuation */}
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-medium text-foreground">
-                    Asset Type <span className="text-destructive">*</span>
+                    Estimated Asset Value ($ USD) <span className="text-zinc-400">*</span>
                   </label>
-                  {errors.asset_type && <span className="text-[11px] text-destructive">{errors.asset_type}</span>}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {ASSET_TYPE_PRESETS.map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => updateData("asset_type", t)}
-                      className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
-                        data.asset_type === t
-                          ? "bg-primary text-primary-foreground border-primary font-medium"
-                          : "bg-secondary/40 text-muted-foreground border-border hover:bg-secondary hover:text-foreground"
-                      }`}
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Criticality & Asset Valuation */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-foreground">Business Criticality</label>
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {(["Low", "Medium", "High", "Critical"] as const).map((crit) => (
-                      <button
-                        key={crit}
-                        type="button"
-                        onClick={() => updateData("business_criticality", crit)}
-                        className={`text-xs py-1.5 rounded border transition-colors text-center ${
-                          data.business_criticality === crit
-                            ? crit === "Critical"
-                              ? "bg-destructive/15 text-destructive border-destructive/50 font-semibold"
-                              : "bg-primary text-primary-foreground border-primary font-semibold"
-                            : "bg-secondary/30 text-muted-foreground border-border hover:bg-secondary"
-                        }`}
-                      >
-                        {crit}
-                      </button>
-                    ))}
-                  </div>
-                  <span className="text-[10px] text-muted-foreground">
-                    Reflects enterprise downtime tolerance and revenue dependency.
-                  </span>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-medium text-foreground">
-                      Estimated Asset Value ($ USD) <span className="text-destructive">*</span>
-                    </label>
-                    {errors.asset_value && <span className="text-[11px] text-destructive">{errors.asset_value}</span>}
-                  </div>
-                  <Input
-                    type="number"
-                    min={1}
-                    value={data.asset_value || ""}
-                    onChange={(e) => updateData("asset_value", Number(e.target.value))}
-                    className="font-mono text-xs"
-                  />
-                  <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                    <span>
-                      {currency !== "USD"
-                        ? `Equivalent: ${formatCurrency(data.asset_value, currency)}`
-                        : `Equivalent: ${formatINR(data.asset_value * 83.5)} (@ ₹83.5/$)`}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={applyBaselineLossEstimates}
-                      className="text-primary hover:underline"
-                    >
-                      Calibrate loss baselines from value
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Exposure Surface */}
-              <div className="space-y-2 pt-1">
-                <label className="text-xs font-medium text-foreground">Network & Internet Exposure Surface</label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {(
-                    [
-                      {
-                        val: "Internet-facing",
-                        label: "Internet-Facing",
-                        desc: "Reachable directly or via public domain/API.",
-                        badge: "Higher threat vector",
-                      },
-                      {
-                        val: "Internally accessible",
-                        label: "Internally Accessible",
-                        desc: "Accessible within VPN / corporate intranet.",
-                        badge: "Internal lateral scope",
-                      },
-                      {
-                        val: "Isolated / Air-gapped",
-                        label: "Isolated / Air-Gapped",
-                        desc: "Physical or strict zero-trust boundary.",
-                        badge: "Lowest exposure",
-                      },
-                    ] as const
-                  ).map((exp) => (
-                    <button
-                      key={exp.val}
-                      type="button"
-                      onClick={() => updateData("internet_exposure", exp.val)}
-                      className={`flex flex-col text-left p-3 rounded-lg border transition-all ${
-                        data.internet_exposure === exp.val
-                          ? "border-primary bg-primary/10 shadow-sm"
-                          : "border-border bg-card/50 hover:bg-muted/40"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-foreground">{exp.label}</span>
-                        {data.internet_exposure === exp.val && <CheckCircle2 className="size-3.5 text-primary" />}
-                      </div>
-                      <span className="text-[11px] text-muted-foreground mt-1">{exp.desc}</span>
-                      <span className="text-[10px] text-primary/80 mt-2 font-mono">{exp.badge}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* ADAPTIVE FOLLOW-UP: If asset is internet-facing */}
-              {data.internet_exposure === "Internet-facing" && (
-                <div className="rounded-lg border border-primary/20 bg-primary/5 p-3.5 space-y-3 animate-in fade-in duration-200">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                    <Globe className="size-4 text-primary" />
-                    <span>Adaptive Follow-up: Public Exposure Scope</span>
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label className="text-[11px] font-medium text-foreground">
-                        Public Domain, API FQDN, or Service Endpoint
-                      </label>
-                      {errors.public_fqdn_or_endpoint && (
-                        <span className="text-[10px] text-destructive">{errors.public_fqdn_or_endpoint}</span>
-                      )}
-                    </div>
-                    <Input
-                      value={data.public_fqdn_or_endpoint}
-                      onChange={(e) => updateData("public_fqdn_or_endpoint", e.target.value)}
-                      placeholder="e.g. api.finsecure.com or portal.myorg.io"
-                      className="text-xs font-mono"
-                    />
-                    <span className="text-[10px] text-muted-foreground">
-                      Publicly exposed assets typically experience automated scanner bots and credential stuffing.
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2 pt-1">
-                    <input
-                      type="checkbox"
-                      id="api-gateway-check"
-                      checked={data.has_api_or_third_party_gateway}
-                      onChange={(e) => updateData("has_api_or_third_party_gateway", e.target.checked)}
-                      className="size-3.5 rounded border-border text-primary focus:ring-primary accent-emerald-500"
-                    />
-                    <label htmlFor="api-gateway-check" className="text-xs text-foreground cursor-pointer">
-                      Includes third-party APIs, webhooks, or external integration endpoints
-                    </label>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
-
-        {/* ============================================================== */}
-        {/* STEP 3: SECURITY POSTURE & CONTROL HYGIENE                     */}
-        {/* ============================================================== */}
-        {currentStep === 3 && (
-          <Card className="border-border shadow-sm">
-            <CardHeader className="pb-3 border-b">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-md bg-primary/10 text-primary">
-                  <Shield className="size-4" />
-                </div>
-                <div>
-                  <CardTitle className="text-sm font-semibold">Security Posture & Controls</CardTitle>
-                  <CardDescription className="text-xs">
-                    Record implemented defensive controls, known vulnerabilities, and scanner findings.
-                  </CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-5 pt-4">
-              {/* Security Controls Grid */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-foreground">
-                    Implemented Defensive Controls
-                  </label>
-                  <span className="text-[11px] text-muted-foreground">
-                    {Object.values(data.security_controls).filter(Boolean).length} of 5 Active
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                  {SECURITY_CONTROLS_META.map((ctrl) => {
-                    const isEnabled = data.security_controls[ctrl.id]
-                    return (
-                      <div
-                        key={ctrl.id}
-                        onClick={() => toggleControl(ctrl.id)}
-                        className={`cursor-pointer rounded-lg border p-3 transition-all flex flex-col justify-between ${
-                          isEnabled
-                            ? "border-emerald-500/40 bg-emerald-500/10"
-                            : "border-border bg-card/60 hover:border-muted-foreground/40"
-                        }`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                              {isEnabled ? (
-                                <ShieldCheck className="size-4 text-emerald-400" />
-                              ) : (
-                                <ShieldAlert className="size-4 text-muted-foreground" />
-                              )}
-                              {ctrl.label}
-                            </span>
-                            <Badge
-                              variant="outline"
-                              className={`text-[10px] ${
-                                isEnabled
-                                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                                  : "text-muted-foreground"
-                              }`}
-                            >
-                              {isEnabled ? "Enforced" : "Missing / Partial"}
-                            </Badge>
-                          </div>
-                          <p className="text-[11px] text-muted-foreground mt-1">{ctrl.description}</p>
-                        </div>
-
-                        {!isEnabled && (
-                          <div className="mt-2 text-[10px] text-amber-400/90 bg-amber-500/10 rounded px-2 py-1">
-                            <strong>Risk note:</strong> {ctrl.riskImpactNote}
-                          </div>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-
-              {/* Vulnerabilities & Scanner Findings */}
-              <div className="border-t pt-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <label className="text-xs font-medium text-foreground">
-                      Known Vulnerabilities or Scanner Findings?
-                    </label>
-                    <p className="text-[11px] text-muted-foreground">
-                      Indicate if penetration tests or scanners identified unpatched CVEs, configuration flaws, or weak endpoints.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => updateData("has_known_vulnerabilities", false)}
-                      className={`text-xs px-3 py-1 rounded border transition-colors ${
-                        !data.has_known_vulnerabilities
-                          ? "bg-primary text-primary-foreground font-semibold"
-                          : "bg-secondary/40 text-muted-foreground"
-                      }`}
-                    >
-                      No Findings
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => updateData("has_known_vulnerabilities", true)}
-                      className={`text-xs px-3 py-1 rounded border transition-colors ${
-                        data.has_known_vulnerabilities
-                          ? "bg-destructive text-destructive-foreground font-semibold"
-                          : "bg-secondary/40 text-muted-foreground"
-                      }`}
-                    >
-                      Yes, Reported
-                    </button>
-                  </div>
-                </div>
-
-                {/* ADAPTIVE FOLLOW-UP: If vulnerabilities reported */}
-                {data.has_known_vulnerabilities && (
-                  <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3.5 space-y-3 animate-in fade-in duration-200">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-destructive flex items-center gap-1.5">
-                        <Flame className="size-3.5" />
-                        Adaptive Follow-up: Vulnerability Details & Severity
-                      </span>
-                      <div className="flex items-center gap-1">
-                        {(["Low", "Medium", "High", "Critical"] as const).map((sev) => (
-                          <button
-                            key={sev}
-                            type="button"
-                            onClick={() => updateData("scanner_finding_severity", sev)}
-                            className={`text-[10px] px-2 py-0.5 rounded border transition-colors ${
-                              data.scanner_finding_severity === sev
-                                ? "bg-destructive text-destructive-foreground font-semibold"
-                                : "text-muted-foreground border-border bg-card/60"
-                            }`}
-                          >
-                            {sev}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between">
-                        <label className="text-[11px] font-medium text-foreground">
-                          Observed Issues / Scanner Findings Description <span className="text-destructive">*</span>
-                        </label>
-                        {errors.known_vulnerabilities_details && (
-                          <span className="text-[10px] text-destructive">{errors.known_vulnerabilities_details}</span>
-                        )}
-                      </div>
-                      <Textarea
-                        rows={2}
-                        value={data.known_vulnerabilities_details}
-                        onChange={(e) => updateData("known_vulnerabilities_details", e.target.value)}
-                        placeholder="e.g., Unpatched OpenSSL CVE-2023-3817, legacy auth endpoints, missing security headers..."
-                        className="text-xs resize-none"
-                      />
-                      <span className="text-[10px] text-muted-foreground">
-                        Note: User-reported findings are preserved for assessment context and do not fabricate confirmed exploits without scanning.
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Recent Incident History */}
-              <div className="space-y-1.5 border-t pt-3">
-                <label className="text-xs font-medium text-foreground">
-                  Recent Threat or Incident History (Past 24 Months)
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {(
-                    [
-                      "None in past 24m",
-                      "Minor probe / thwarted",
-                      "Active incident or breach within 12m",
-                    ] as const
-                  ).map((inc) => (
-                    <button
-                      key={inc}
-                      type="button"
-                      onClick={() => updateData("recent_incident_history", inc)}
-                      className={`text-xs py-2 px-2.5 rounded border text-left transition-colors ${
-                        data.recent_incident_history === inc
-                          ? "bg-primary/10 border-primary text-foreground font-medium"
-                          : "bg-card/40 border-border text-muted-foreground hover:bg-muted/30"
-                      }`}
-                    >
-                      {inc}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* ============================================================== */}
-        {/* STEP 4: THREAT & FINANCIAL IMPACT (FAIR PARAMETERS)            */}
-        {/* ============================================================== */}
-        {currentStep === 4 && (
-          <Card className="border-border shadow-sm">
-            <CardHeader className="pb-3 border-b">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-md bg-primary/10 text-primary">
-                  <Zap className="size-4" />
-                </div>
-                <div>
-                  <CardTitle className="text-sm font-semibold">Threat Frequency & Financial Parameters</CardTitle>
-                  <CardDescription className="text-xs">
-                    Calibrate the mathematical inputs used by the FAIR risk quantification engine.
-                  </CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-6 pt-4">
-              {/* TEF & Vulnerability Probability */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {/* Threat Event Frequency */}
-                <div className="rounded-lg border p-3.5 space-y-2 bg-card/40">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                        Threat Event Frequency (TEF) <span className="text-destructive">*</span>
-                      </label>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">
-                        Estimated number of targeted attack attempts per year.
-                      </p>
-                    </div>
-                    {data.tef_is_estimated && (
-                      <Badge variant="outline" className="text-[10px] text-amber-400 border-amber-400/40">
-                        Estimated
-                      </Badge>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <Input
-                      type="number"
-                      step={0.1}
-                      min={0}
-                      value={data.threat_event_frequency}
-                      onChange={(e) => {
-                        updateData("threat_event_frequency", Number(e.target.value))
-                        updateData("tef_is_estimated", false)
-                      }}
-                      className="font-mono text-xs w-28"
-                    />
-                    <span className="text-xs text-muted-foreground">attempts / year</span>
-                  </div>
-
-                  {errors.threat_event_frequency && (
-                    <span className="text-[10px] text-destructive">{errors.threat_event_frequency}</span>
-                  )}
-
-                  <div className="pt-1 flex items-center justify-between border-t text-[10px]">
-                    <span className="text-muted-foreground">Unsure of threat rate?</span>
-                    <button
-                      type="button"
-                      onClick={applyBaselineTEF}
-                      className="text-primary hover:underline font-medium flex items-center gap-1"
-                    >
-                      <Sparkles className="size-3" />
-                      Estimate from industry & exposure
-                    </button>
-                  </div>
-                </div>
-
-                {/* Baseline Vulnerability Probability */}
-                <div className="rounded-lg border p-3.5 space-y-2 bg-card/40">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                        Vulnerability Probability <span className="text-destructive">*</span>
-                      </label>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">
-                        Likelihood (0.00 to 1.00) that an attempt causes a breach.
-                      </p>
-                    </div>
-                    {data.vuln_is_estimated && (
-                      <Badge variant="outline" className="text-[10px] text-amber-400 border-amber-400/40">
-                        Estimated
-                      </Badge>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <Input
-                      type="number"
-                      step={0.01}
-                      min={0}
-                      max={1}
-                      value={data.vulnerability_probability}
-                      onChange={(e) => {
-                        updateData("vulnerability_probability", Number(e.target.value))
-                        updateData("vuln_is_estimated", false)
-                      }}
-                      className="font-mono text-xs w-28"
-                    />
-                    <span className="text-xs font-mono text-primary">
-                      = {(data.vulnerability_probability * 100).toFixed(0)}% breach chance
-                    </span>
-                  </div>
-
-                  {errors.vulnerability_probability && (
-                    <span className="text-[10px] text-destructive">{errors.vulnerability_probability}</span>
-                  )}
-
-                  <div className="pt-1 flex items-center justify-between border-t text-[10px]">
-                    <span className="text-muted-foreground">Derive from selected controls?</span>
-                    <button
-                      type="button"
-                      onClick={applyBaselineVulnProb}
-                      className="text-primary hover:underline font-medium flex items-center gap-1"
-                    >
-                      <Sparkles className="size-3" />
-                      Calculate baseline from Step 3 controls
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Financial Losses: Direct & Indirect */}
-              <div className="rounded-lg border p-4 space-y-3 bg-card/20">
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <div className="text-xs font-semibold text-foreground">
-                      Financial Impact per Incident (Single Loss Expectancy)
-                    </div>
-                    <p className="text-[11px] text-muted-foreground">
-                      Quantified in USD. Total SLE = Direct Loss + Indirect Loss.
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-xs text-muted-foreground">Total SLE per Incident</div>
-                    <div className="text-sm font-mono font-bold text-destructive">
-                      {formatCurrency(Number(data.direct_loss || 0) + Number(data.indirect_loss || 0), currency)}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-medium text-foreground">
-                        Direct Loss ($ USD) <span className="text-destructive">*</span>
-                      </label>
-                      {data.direct_loss_is_estimated && (
-                        <Badge variant="outline" className="text-[10px] text-amber-400">
-                          Est.
-                        </Badge>
-                      )}
-                    </div>
-                    <Input
-                      type="number"
-                      min={0}
-                      value={data.direct_loss}
-                      onChange={(e) => {
-                        updateData("direct_loss", Number(e.target.value))
-                        updateData("direct_loss_is_estimated", false)
-                      }}
-                      className="font-mono text-xs"
-                    />
-                    <span className="text-[10px] text-muted-foreground">
-                      Forensic analysis, incident response, immediate system rebuild costs.
-                    </span>
-                    {errors.direct_loss && <span className="text-[10px] text-destructive">{errors.direct_loss}</span>}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-medium text-foreground">
-                        Indirect Loss ($ USD) <span className="text-destructive">*</span>
-                      </label>
-                      {data.indirect_loss_is_estimated && (
-                        <Badge variant="outline" className="text-[10px] text-amber-400">
-                          Est.
-                        </Badge>
-                      )}
-                    </div>
-                    <Input
-                      type="number"
-                      min={0}
-                      value={data.indirect_loss}
-                      onChange={(e) => {
-                        updateData("indirect_loss", Number(e.target.value))
-                        updateData("indirect_loss_is_estimated", false)
-                      }}
-                      className="font-mono text-xs"
-                    />
-                    <span className="text-[10px] text-muted-foreground">
-                      Regulatory fines (GDPR, PCI-DSS), brand damage, customer churn.
-                    </span>
-                    {errors.indirect_loss && <span className="text-[10px] text-destructive">{errors.indirect_loss}</span>}
-                  </div>
-                </div>
-
-                <div className="pt-2 flex justify-end">
                   <button
                     type="button"
                     onClick={applyBaselineLossEstimates}
-                    className="text-[11px] text-primary hover:underline flex items-center gap-1"
+                    className="text-[11px] text-indigo-300 hover:underline cursor-pointer"
                   >
-                    <Sparkles className="size-3" />
-                    Estimate direct & indirect loss from asset value ({formatCurrency(data.asset_value, currency)})
+                    Calibrate baselines
                   </button>
                 </div>
+                <Input
+                  type="number"
+                  min={1}
+                  value={data.asset_value || ""}
+                  onChange={(e) => updateData("asset_value", Number(e.target.value))}
+                  className="font-mono tabular-nums text-xs"
+                />
+                {errors.asset_value && <span className="text-[11px] text-zinc-300">{errors.asset_value}</span>}
               </div>
+            </div>
 
-              {/* Proposed Investment & Target Mitigated Risk */}
-              <div className="rounded-lg border p-4 space-y-3 bg-card/20">
-                <div className="text-xs font-semibold text-foreground">
-                  Security Investment & Risk Mitigation Goals (ROI Engine)
+            {/* Asset Type Selector (Compact 3-Col / 2-Col) */}
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-foreground">
+                Asset Type <span className="text-zinc-400">*</span>
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {ASSET_TYPE_PRESETS.map((t) => {
+                  const selected = data.asset_type === t
+                  return (
+                    <motion.button
+                      key={t}
+                      type="button"
+                      whileTap={{ scale: 0.985 }}
+                      onClick={() => updateData("asset_type", t)}
+                      className={`text-xs px-3 py-2 rounded-lg border text-left transition-all duration-150 cursor-pointer flex items-center gap-2 ${
+                        selected ? ACTIVE_TILE_CLASS : INACTIVE_TILE_CLASS
+                      }`}
+                    >
+                      <span
+                        className={`size-1.5 rounded-full shrink-0 ${selected ? "bg-indigo-400" : "bg-zinc-600"}`}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate font-medium">{t}</span>
+                    </motion.button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Business Criticality */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-foreground">Business Criticality</label>
+              <div className="grid grid-cols-4 gap-2">
+                {(["Low", "Medium", "High", "Critical"] as const).map((crit) => (
+                  <motion.button
+                    key={crit}
+                    type="button"
+                    whileTap={{ scale: 0.985 }}
+                    onClick={() => updateData("business_criticality", crit)}
+                    className={`text-xs py-2 rounded-lg border transition-all duration-150 text-center cursor-pointer font-medium ${
+                      data.business_criticality === crit ? ACTIVE_TILE_CLASS : INACTIVE_TILE_CLASS
+                    }`}
+                  >
+                    {crit}
+                  </motion.button>
+                ))}
+              </div>
+            </div>
+
+            {/* Exposure Surface */}
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-foreground">Network &amp; Internet Exposure Surface</label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(
+                  [
+                    { val: "Internet-facing", label: "Internet-Facing", desc: "Public domain or API." },
+                    { val: "Internally accessible", label: "Internally Accessible", desc: "VPN / corporate intranet." },
+                    { val: "Isolated / Air-gapped", label: "Isolated / Air-Gapped", desc: "Zero-trust boundary." },
+                  ] as const
+                ).map((exp) => {
+                  const selected = data.internet_exposure === exp.val
+                  return (
+                    <motion.button
+                      key={exp.val}
+                      type="button"
+                      whileTap={{ scale: 0.985 }}
+                      onClick={() => updateData("internet_exposure", exp.val)}
+                      className={`flex flex-col text-left px-3.5 py-2.5 rounded-lg border transition-all duration-150 cursor-pointer ${
+                        selected ? ACTIVE_TILE_CLASS : INACTIVE_TILE_CLASS
+                      }`}
+                    >
+                      <span className="text-xs font-semibold text-white">{exp.label}</span>
+                      <span className="text-[11px] text-muted-foreground mt-0.5">{exp.desc}</span>
+                    </motion.button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Public Endpoint Scope */}
+            {data.internet_exposure === "Internet-facing" && (
+              <div className="border-t border-white/[0.06] pt-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-medium text-white">Public Endpoint Scope</label>
+                  {errors.public_fqdn_or_endpoint && (
+                    <span className="text-[10px] text-zinc-300">{errors.public_fqdn_or_endpoint}</span>
+                  )}
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-foreground">
-                      Proposed Security Budget ($ USD)
-                    </label>
-                    <Input
-                      type="number"
-                      min={0}
-                      value={data.proposed_security_cost}
-                      onChange={(e) => updateData("proposed_security_cost", Number(e.target.value))}
-                      className="font-mono text-xs"
-                    />
-                    <span className="text-[10px] text-muted-foreground">
-                      Investment in tools (EDR, MFA, patch automation) to calculate financial ROI.
-                    </span>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-foreground">
-                      Target Mitigated Vulnerability Probability (0.0 to 1.0)
-                    </label>
-                    <Input
-                      type="number"
-                      step={0.01}
-                      min={0}
-                      max={1}
-                      value={data.mitigated_vulnerability_probability}
-                      onChange={(e) => updateData("mitigated_vulnerability_probability", Number(e.target.value))}
-                      className="font-mono text-xs"
-                    />
-                    <span className="text-[10px] text-muted-foreground">
-                      Target post-remediation breach probability (e.g. 0.10 = 10%).
-                    </span>
-                  </div>
+                <Input
+                  value={data.public_fqdn_or_endpoint}
+                  onChange={(e) => updateData("public_fqdn_or_endpoint", e.target.value)}
+                  placeholder="e.g. api.finsecure.com or portal.myorg.io"
+                  className="text-xs font-mono"
+                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="api-gateway-check"
+                    checked={data.has_api_or_third_party_gateway}
+                    onChange={(e) => updateData("has_api_or_third_party_gateway", e.target.checked)}
+                    className="size-3.5 rounded border-indigo-400/30 accent-indigo-400"
+                  />
+                  <label htmlFor="api-gateway-check" className="text-xs text-zinc-300 cursor-pointer">
+                    Includes third-party APIs, webhooks, or external integration endpoints
+                  </label>
                 </div>
               </div>
-            </CardContent>
-          </Card>
+            )}
+          </div>
         )}
 
         {/* ============================================================== */}
-        {/* STEP 5: ASSESSMENT REVIEW SCREEN                               */}
+        {/* STEP 3: SECURITY POSTURE & CONTROL HYGIENE (UNBOXED)           */}
         {/* ============================================================== */}
-        {currentStep === 5 && (
-          <Card className="border-border shadow-sm">
-            <CardHeader className="pb-3 border-b">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-md bg-primary/10 text-primary">
-                  <CheckCircle2 className="size-4" />
-                </div>
+        {currentStep === 3 && (
+          <div className="space-y-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-foreground">Defensive Controls</span>
+              <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
+                {Object.values(data.security_controls).filter(Boolean).length} of 5 Active
+              </span>
+            </div>
+
+            {/* Unified Compact Hairline Controls List */}
+            <div className="rounded-xl border border-indigo-400/15 divide-y divide-indigo-400/15 bg-white/[0.02] overflow-hidden">
+              {SECURITY_CONTROLS_META.map((ctrl) => {
+                const isEnabled = data.security_controls[ctrl.id]
+                return (
+                  <div
+                    key={ctrl.id}
+                    onClick={() => toggleControl(ctrl.id)}
+                    className={`flex items-center justify-between gap-4 px-3.5 py-2.5 transition-colors duration-150 cursor-pointer ${
+                      isEnabled ? "bg-indigo-500/[0.08]" : "hover:bg-white/[0.03]"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-white">{ctrl.label}</div>
+                      <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1">
+                        {ctrl.description}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isEnabled}
+                      aria-label={`Toggle ${ctrl.label}`}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        toggleControl(ctrl.id)
+                      }}
+                      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                        isEnabled ? "border-indigo-400/60 bg-indigo-500" : "border-white/15 bg-white/[0.08]"
+                      }`}
+                    >
+                      <motion.span
+                        layout
+                        transition={{ type: "spring", stiffness: 500, damping: 32 }}
+                        className={`inline-block size-3.5 rounded-full bg-white ${
+                          isEnabled ? "translate-x-4" : "translate-x-1"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* Vulnerabilities & Scanner Findings */}
+            <div className="border-t border-white/[0.06] pt-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <CardTitle className="text-sm font-semibold">Assessment Review & Summary</CardTitle>
-                  <CardDescription className="text-xs">
-                    Verify collected parameters and model assumptions before calculating final risk.
-                  </CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-5 pt-4">
-              {/* Summary Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                {/* Org & Asset Summary */}
-                <div className="rounded-lg border p-3.5 space-y-2 bg-card/40">
-                  <div className="flex items-center justify-between border-b pb-2">
-                    <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                      <Building2 className="size-3.5 text-primary" />
-                      Organisation & Critical Asset
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setCurrentStep(1)}
-                      className="h-6 text-[11px] text-primary"
-                    >
-                      Edit
-                    </Button>
-                  </div>
-                  <div className="space-y-1 text-xs">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Organisation:</span>
-                      <span className="font-medium text-foreground">{data.org_name}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Industry:</span>
-                      <span className="text-foreground">{data.industry_type}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Asset Name:</span>
-                      <span className="font-medium text-foreground">{data.asset_name}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Asset Type:</span>
-                      <span className="text-foreground">{data.asset_type}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Asset Valuation:</span>
-                      <span className="font-mono font-semibold text-foreground">
-                        {formatCurrency(data.asset_value, currency)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Criticality & Exposure Summary */}
-                <div className="rounded-lg border p-3.5 space-y-2 bg-card/40">
-                  <div className="flex items-center justify-between border-b pb-2">
-                    <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                      <Globe className="size-3.5 text-primary" />
-                      Criticality & Exposure Surface
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setCurrentStep(2)}
-                      className="h-6 text-[11px] text-primary"
-                    >
-                      Edit
-                    </Button>
-                  </div>
-                  <div className="space-y-1 text-xs">
-                    <div className="flex justify-between items-center">
-                      <span className="text-muted-foreground">Criticality:</span>
-                      <Badge variant="outline" className="text-[10px]">
-                        {data.business_criticality}
-                      </Badge>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-muted-foreground">Exposure:</span>
-                      <span className="font-medium text-foreground">{data.internet_exposure}</span>
-                    </div>
-                    {data.internet_exposure === "Internet-facing" && (
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Public Endpoint:</span>
-                        <span className="font-mono text-[11px] text-primary truncate max-w-[180px]">
-                          {data.public_fqdn_or_endpoint || "Configured"}
-                        </span>
-                      </div>
-                    )}
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Incident History:</span>
-                      <span className="text-foreground">{data.recent_incident_history}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Security Controls & Findings Summary */}
-                <div className="rounded-lg border p-3.5 space-y-2 bg-card/40">
-                  <div className="flex items-center justify-between border-b pb-2">
-                    <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                      <Shield className="size-3.5 text-primary" />
-                      Security Controls & Findings
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setCurrentStep(3)}
-                      className="h-6 text-[11px] text-primary"
-                    >
-                      Edit
-                    </Button>
-                  </div>
-                  <div className="space-y-1.5 text-xs">
-                    <div className="flex flex-wrap gap-1">
-                      {SECURITY_CONTROLS_META.map((ctrl) => {
-                        const active = data.security_controls[ctrl.id]
-                        return (
-                          <Badge
-                            key={ctrl.id}
-                            variant={active ? "default" : "outline"}
-                            className={`text-[10px] ${
-                              active ? "bg-emerald-600/30 text-emerald-400 border-emerald-500/40" : "text-muted-foreground/60"
-                            }`}
-                          >
-                            {ctrl.label}: {active ? "Yes" : "No"}
-                          </Badge>
-                        )
-                      })}
-                    </div>
-                    <div className="pt-1 text-[11px]">
-                      <span className="text-muted-foreground">Reported Vulnerabilities: </span>
-                      {data.has_known_vulnerabilities ? (
-                        <span className="text-destructive font-medium">
-                          Yes ({data.scanner_finding_severity} severity: {data.known_vulnerabilities_details})
-                        </span>
-                      ) : (
-                        <span className="text-emerald-400 font-medium">None reported</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Financial Assumptions Summary */}
-                <div className="rounded-lg border p-3.5 space-y-2 bg-card/40">
-                  <div className="flex items-center justify-between border-b pb-2">
-                    <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                      <Zap className="size-3.5 text-primary" />
-                      Threat & Financial Modeling Inputs
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setCurrentStep(4)}
-                      className="h-6 text-[11px] text-primary"
-                    >
-                      Edit
-                    </Button>
-                  </div>
-                  <div className="space-y-1 text-xs">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Threat Frequency (TEF):</span>
-                      <span className="font-mono text-foreground">
-                        {data.threat_event_frequency.toFixed(2)}/yr
-                        {data.tef_is_estimated && " (Est)"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Vulnerability Prob.:</span>
-                      <span className="font-mono text-foreground">
-                        {(data.vulnerability_probability * 100).toFixed(1)}%
-                        {data.vuln_is_estimated && " (Est)"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Direct Loss / Breach:</span>
-                      <span className="font-mono text-foreground">{formatCurrency(data.direct_loss, currency)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Indirect Loss / Breach:</span>
-                      <span className="font-mono text-foreground">{formatCurrency(data.indirect_loss, currency)}</span>
-                    </div>
-                    <div className="flex justify-between border-t pt-1">
-                      <span className="text-muted-foreground font-medium">Proposed Investment:</span>
-                      <span className="font-mono font-semibold text-primary">
-                        {formatCurrency(data.proposed_security_cost, currency)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Preliminary Baseline Preview */}
-              <div className="rounded-lg border border-primary/20 bg-primary/5 p-3.5 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <div className="font-semibold text-foreground flex items-center gap-1.5">
-                    <Sparkles className="size-4 text-primary" />
-                    <span>Calculated Scenario Preview</span>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    Projected Loss Event Frequency:{" "}
-                    <code className="text-primary font-mono">
-                      {(data.threat_event_frequency * data.vulnerability_probability).toFixed(2)} events/year
-                    </code>
-                    {" · "}
-                    Projected Single Loss:{" "}
-                    <code className="text-destructive font-mono">
-                      {formatCurrency(data.direct_loss + data.indirect_loss, currency)}
-                    </code>
+                  <label className="text-xs font-medium text-foreground">
+                    Known Vulnerabilities or Scanner Findings?
+                  </label>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    Penetration test or scanner CVEs and configuration flaws.
                   </p>
                 </div>
-
-                <div className="shrink-0">
-                  <Button
+                <div className="flex items-center gap-2 shrink-0">
+                  <motion.button
                     type="button"
-                    onClick={handleConfirmAndCalculate}
-                    className="font-semibold bg-primary hover:bg-primary/90 text-primary-foreground"
+                    whileTap={{ scale: 0.985 }}
+                    onClick={() => updateData("has_known_vulnerabilities", false)}
+                    className={`text-xs px-3 py-1.5 rounded-lg border transition-all duration-150 cursor-pointer ${
+                      !data.has_known_vulnerabilities ? ACTIVE_TILE_CLASS : INACTIVE_TILE_CLASS
+                    }`}
                   >
-                    Confirm & Calculate Risk
-                    <ArrowRight className="ml-1.5 size-4" />
-                  </Button>
+                    No Findings
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.985 }}
+                    onClick={() => updateData("has_known_vulnerabilities", true)}
+                    className={`text-xs px-3 py-1.5 rounded-lg border transition-all duration-150 cursor-pointer ${
+                      data.has_known_vulnerabilities ? ACTIVE_TILE_CLASS : INACTIVE_TILE_CLASS
+                    }`}
+                  >
+                    Yes, Reported
+                  </motion.button>
                 </div>
               </div>
-            </CardContent>
-          </Card>
+
+              {data.has_known_vulnerabilities && (
+                <div className="border-t border-white/[0.06] pt-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-white">Vulnerability Details &amp; Severity</span>
+                    <div className="flex items-center gap-1.5">
+                      {(["Low", "Medium", "High", "Critical"] as const).map((sev) => (
+                        <button
+                          key={sev}
+                          type="button"
+                          onClick={() => updateData("scanner_finding_severity", sev)}
+                          className={`text-[11px] px-2.5 py-1 rounded-md border transition-all cursor-pointer ${
+                            data.scanner_finding_severity === sev ? ACTIVE_TILE_CLASS : INACTIVE_TILE_CLASS
+                          }`}
+                        >
+                          {sev}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <Textarea
+                    rows={2}
+                    value={data.known_vulnerabilities_details}
+                    onChange={(e) => updateData("known_vulnerabilities_details", e.target.value)}
+                    placeholder="e.g., Unpatched OpenSSL CVE-2023-3817, legacy auth endpoints..."
+                    className="text-xs resize-none"
+                  />
+                  {errors.known_vulnerabilities_details && (
+                    <span className="text-[10px] text-zinc-300">{errors.known_vulnerabilities_details}</span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Recent Incident History */}
+            <div className="space-y-2 border-t border-white/[0.06] pt-4">
+              <label className="text-xs font-medium text-foreground">
+                Recent Threat or Incident History (Past 24 Months)
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(
+                  [
+                    "None in past 24m",
+                    "Minor probe / thwarted",
+                    "Active incident or breach within 12m",
+                  ] as const
+                ).map((inc) => (
+                  <motion.button
+                    key={inc}
+                    type="button"
+                    whileTap={{ scale: 0.985 }}
+                    onClick={() => updateData("recent_incident_history", inc)}
+                    className={`text-xs py-2 px-3 rounded-lg border text-left transition-all duration-150 cursor-pointer ${
+                      data.recent_incident_history === inc ? ACTIVE_TILE_CLASS : INACTIVE_TILE_CLASS
+                    }`}
+                  >
+                    {inc}
+                  </motion.button>
+                ))}
+              </div>
+            </div>
+          </div>
         )}
 
         {/* ============================================================== */}
-        {/* STEP 6: REAL CALCULATION / ANALYSIS TRANSITION SCREEN          */}
+        {/* STEP 4: THREAT & FINANCIAL IMPACT (TIGHT 2-COL, NO INNER BOXES)*/}
+        {/* ============================================================== */}
+        {currentStep === 4 && (
+          <div className="space-y-4">
+            {/* Row 1: TEF & Vulnerability Probability */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border-b border-white/[0.06] pb-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-medium text-foreground">
+                    Threat Event Frequency (TEF) <span className="text-zinc-400">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={applyBaselineTEF}
+                    className="text-[10px] text-indigo-300 hover:underline cursor-pointer"
+                  >
+                    Estimate
+                  </button>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={50}
+                  step={0.1}
+                  value={Math.min(50, Number(data.threat_event_frequency || 0))}
+                  onChange={(e) => {
+                    updateData("threat_event_frequency", Number(e.target.value))
+                    updateData("tef_is_estimated", false)
+                  }}
+                  aria-label="Threat Event Frequency slider"
+                  className="w-full accent-indigo-400 cursor-pointer"
+                />
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    step={0.1}
+                    min={0}
+                    value={data.threat_event_frequency}
+                    onChange={(e) => {
+                      updateData("threat_event_frequency", Number(e.target.value))
+                      updateData("tef_is_estimated", false)
+                    }}
+                    className="font-mono tabular-nums text-xs h-8 w-28"
+                  />
+                  <span className="text-[11px] text-muted-foreground">attempts / yr</span>
+                </div>
+                {errors.threat_event_frequency && (
+                  <span className="text-[10px] text-zinc-300">{errors.threat_event_frequency}</span>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-medium text-foreground">
+                    Vulnerability Probability <span className="text-zinc-400">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={applyBaselineVulnProb}
+                    className="text-[10px] text-indigo-300 hover:underline cursor-pointer"
+                  >
+                    From Step 3
+                  </button>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={Math.min(1, Math.max(0, Number(data.vulnerability_probability || 0)))}
+                  onChange={(e) => {
+                    updateData("vulnerability_probability", Number(e.target.value))
+                    updateData("vuln_is_estimated", false)
+                  }}
+                  aria-label="Vulnerability Probability slider"
+                  className="w-full accent-indigo-400 cursor-pointer"
+                />
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    step={0.01}
+                    min={0}
+                    max={1}
+                    value={data.vulnerability_probability}
+                    onChange={(e) => {
+                      updateData("vulnerability_probability", Number(e.target.value))
+                      updateData("vuln_is_estimated", false)
+                    }}
+                    className="font-mono tabular-nums text-xs h-8 w-28"
+                  />
+                  <span className="text-[11px] font-mono tabular-nums text-indigo-300">
+                    {(data.vulnerability_probability * 100).toFixed(0)}% chance
+                  </span>
+                </div>
+                {errors.vulnerability_probability && (
+                  <span className="text-[10px] text-zinc-300">{errors.vulnerability_probability}</span>
+                )}
+              </div>
+            </div>
+
+            {/* Row 2: Direct Loss & Indirect Loss */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border-b border-white/[0.06] pb-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-medium text-foreground">
+                    Direct Loss ($ USD) <span className="text-zinc-400">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={applyBaselineLossEstimates}
+                    className="text-[10px] text-indigo-300 hover:underline cursor-pointer"
+                  >
+                    From asset value
+                  </button>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={2000000}
+                  step={10000}
+                  value={Math.min(2000000, Number(data.direct_loss || 0))}
+                  onChange={(e) => {
+                    updateData("direct_loss", Number(e.target.value))
+                    updateData("direct_loss_is_estimated", false)
+                  }}
+                  aria-label="Direct Loss slider"
+                  className="w-full accent-indigo-400 cursor-pointer"
+                />
+                <Input
+                  type="number"
+                  min={0}
+                  value={data.direct_loss}
+                  onChange={(e) => {
+                    updateData("direct_loss", Number(e.target.value))
+                    updateData("direct_loss_is_estimated", false)
+                  }}
+                  className="font-mono tabular-nums text-xs h-8"
+                />
+                {errors.direct_loss && <span className="text-[10px] text-zinc-300">{errors.direct_loss}</span>}
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-medium text-foreground block">
+                  Indirect Loss ($ USD) <span className="text-zinc-400">*</span>
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={2000000}
+                  step={10000}
+                  value={Math.min(2000000, Number(data.indirect_loss || 0))}
+                  onChange={(e) => {
+                    updateData("indirect_loss", Number(e.target.value))
+                    updateData("indirect_loss_is_estimated", false)
+                  }}
+                  aria-label="Indirect Loss slider"
+                  className="w-full accent-indigo-400 cursor-pointer"
+                />
+                <Input
+                  type="number"
+                  min={0}
+                  value={data.indirect_loss}
+                  onChange={(e) => {
+                    updateData("indirect_loss", Number(e.target.value))
+                    updateData("indirect_loss_is_estimated", false)
+                  }}
+                  className="font-mono tabular-nums text-xs h-8"
+                />
+                {errors.indirect_loss && <span className="text-[10px] text-zinc-300">{errors.indirect_loss}</span>}
+              </div>
+            </div>
+
+            {/* Row 3: Proposed Budget & Target Mitigated Probability */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-2">
+              <div className="space-y-2">
+                <label className="text-xs font-medium text-foreground block">
+                  Proposed Security Budget ($ USD)
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={500000}
+                  step={5000}
+                  value={Math.min(500000, Number(data.proposed_security_cost || 0))}
+                  onChange={(e) => updateData("proposed_security_cost", Number(e.target.value))}
+                  aria-label="Proposed Security Budget slider"
+                  className="w-full accent-indigo-400 cursor-pointer"
+                />
+                <Input
+                  type="number"
+                  min={0}
+                  value={data.proposed_security_cost}
+                  onChange={(e) => updateData("proposed_security_cost", Number(e.target.value))}
+                  className="font-mono tabular-nums text-xs h-8"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-medium text-foreground block">
+                  Target Mitigated Vuln. Probability (0.0–1.0)
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={Math.min(1, Math.max(0, Number(data.mitigated_vulnerability_probability || 0)))}
+                  onChange={(e) => updateData("mitigated_vulnerability_probability", Number(e.target.value))}
+                  aria-label="Target Mitigated Vulnerability Probability slider"
+                  className="w-full accent-indigo-400 cursor-pointer"
+                />
+                <Input
+                  type="number"
+                  step={0.01}
+                  min={0}
+                  max={1}
+                  value={data.mitigated_vulnerability_probability}
+                  onChange={(e) => updateData("mitigated_vulnerability_probability", Number(e.target.value))}
+                  className="font-mono tabular-nums text-xs h-8"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* STEP 5: ASSESSMENT REVIEW SCREEN (UNBOXED HAIRLINE SUMMARY)    */}
+        {/* ============================================================== */}
+        {currentStep === 5 && (
+          <div className="divide-y divide-indigo-400/15 text-xs">
+            {/* Section 1: Organisation & Asset */}
+            <div className="pb-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-white">Organisation &amp; Asset</span>
+                <button
+                  type="button"
+                  onClick={() => goToStep(1)}
+                  className="text-[11px] text-indigo-300 hover:underline cursor-pointer"
+                >
+                  Edit
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1.5">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Organisation</span>
+                  <span className="text-zinc-100 font-medium">{data.org_name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Industry</span>
+                  <span className="text-zinc-200 truncate max-w-[180px]">{data.industry_type}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Asset</span>
+                  <span className="text-zinc-100 font-medium">{data.asset_name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Valuation</span>
+                  <span className="font-mono tabular-nums text-zinc-100">
+                    {formatCurrency(data.asset_value, currency)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Section 2: Criticality & Exposure */}
+            <div className="py-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-white">Criticality &amp; Exposure</span>
+                <button
+                  type="button"
+                  onClick={() => goToStep(2)}
+                  className="text-[11px] text-indigo-300 hover:underline cursor-pointer"
+                >
+                  Edit
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1.5">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Criticality</span>
+                  <span className="font-mono text-zinc-100">{data.business_criticality}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Exposure</span>
+                  <span className="text-zinc-100">{data.internet_exposure}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Asset Type</span>
+                  <span className="text-zinc-200">{data.asset_type}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Incident History</span>
+                  <span className="text-zinc-200 truncate max-w-[180px]">{data.recent_incident_history}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Section 3: Security Controls */}
+            <div className="py-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-white">Security Controls &amp; Findings</span>
+                <button
+                  type="button"
+                  onClick={() => goToStep(3)}
+                  className="text-[11px] text-indigo-300 hover:underline cursor-pointer"
+                >
+                  Edit
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-zinc-300">
+                {SECURITY_CONTROLS_META.map((ctrl) => (
+                  <span key={ctrl.id} className="font-mono">
+                    {ctrl.label}:{" "}
+                    <strong className={data.security_controls[ctrl.id] ? "text-white" : "text-zinc-500"}>
+                      {data.security_controls[ctrl.id] ? "On" : "Off"}
+                    </strong>
+                  </span>
+                ))}
+              </div>
+              <div className="text-[11px] text-muted-foreground">
+                Reported Vulnerabilities:{" "}
+                <span className="text-zinc-200">
+                  {data.has_known_vulnerabilities
+                    ? `${data.scanner_finding_severity} — ${data.known_vulnerabilities_details}`
+                    : "None reported"}
+                </span>
+              </div>
+            </div>
+
+            {/* Section 4: Threat & Financial Parameters */}
+            <div className="py-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-white">Threat &amp; Financial Parameters</span>
+                <button
+                  type="button"
+                  onClick={() => goToStep(4)}
+                  className="text-[11px] text-indigo-300 hover:underline cursor-pointer"
+                >
+                  Edit
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1.5">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Threat Frequency (TEF)</span>
+                  <span className="font-mono tabular-nums text-zinc-100">
+                    {data.threat_event_frequency.toFixed(2)} / yr
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Vulnerability Prob.</span>
+                  <span className="font-mono tabular-nums text-zinc-100">
+                    {(data.vulnerability_probability * 100).toFixed(1)}%
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Direct Loss</span>
+                  <span className="font-mono tabular-nums text-zinc-100">
+                    {formatCurrency(data.direct_loss, currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Indirect Loss</span>
+                  <span className="font-mono tabular-nums text-zinc-100">
+                    {formatCurrency(data.indirect_loss, currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Proposed Budget</span>
+                  <span className="font-mono tabular-nums text-indigo-300 font-medium">
+                    {formatCurrency(data.proposed_security_cost, currency)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Action Row */}
+            <div className="pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="text-[11px] text-muted-foreground font-mono tabular-nums">
+                LEF {(data.threat_event_frequency * data.vulnerability_probability).toFixed(2)}/yr · SLE{" "}
+                {formatCurrency(data.direct_loss + data.indirect_loss, currency)}
+              </div>
+              <Button
+                type="button"
+                onClick={handleConfirmAndCalculate}
+                className="rounded-full bg-white px-6 font-medium text-zinc-950 hover:bg-zinc-200 cursor-pointer"
+              >
+                Calculate Quantitative Risk
+                <ArrowRight className="ml-1.5 size-4" />
+              </Button>
+            </div>
+          </div>
+        )}
+              </motion.div>
+            </AnimatePresence>
         {/* ============================================================== */}
         {currentStep === 6 && (
           <Card className="border-border shadow-md">
@@ -1661,14 +1565,14 @@ export function RiskAssessmentView() {
 
         {/* Wizard Navigation Footer (Steps 1 to 4) */}
         {currentStep <= 4 && (
-          <div className="flex items-center justify-between border-t pt-4">
+          <div className="flex items-center justify-between border-t border-indigo-400/15 pt-4">
             <Button
               type="button"
               variant="outline"
               size="sm"
               disabled={currentStep === 1}
               onClick={handleBack}
-              className="text-xs"
+              className="text-xs rounded-full cursor-pointer"
             >
               <ArrowLeft className="mr-1.5 size-3.5" />
               Previous Step
@@ -1680,7 +1584,7 @@ export function RiskAssessmentView() {
                 variant="ghost"
                 size="sm"
                 onClick={() => navigate("landing")}
-                className="text-xs text-muted-foreground"
+                className="text-xs text-muted-foreground cursor-pointer"
               >
                 Cancel
               </Button>
@@ -1689,14 +1593,102 @@ export function RiskAssessmentView() {
                 type="button"
                 size="sm"
                 onClick={handleNext}
-                className="text-xs font-semibold"
+                className="rounded-full bg-white px-6 text-xs font-medium text-zinc-950 hover:bg-zinc-200 cursor-pointer"
               >
-                Continue
+                Next
                 <ArrowRight className="ml-1.5 size-3.5" />
               </Button>
             </div>
           </div>
         )}
+          </div>
+
+          {/* Right 5 Columns: Sticky Live FAIR Calibration Rail (ONLY Luminous Glass Surface) */}
+          <div
+            className="lg:col-span-5 lg:sticky lg:top-6 rounded-2xl border border-indigo-400/25 overflow-hidden divide-y divide-indigo-400/15 [&>aside]:border-0 [&>aside]:bg-transparent"
+            style={LUMINOUS_PANEL_STYLE}
+          >
+            {(() => {
+              const activeCtrls = Object.values(data.security_controls).filter(Boolean).length
+              const derivedVuln = Math.min(
+                0.95,
+                Math.max(0.08, 0.12 + (5 - activeCtrls) * 0.13 + (data.has_known_vulnerabilities ? 0.15 : 0)),
+              )
+              const liveVuln = currentStep >= 4 ? data.vulnerability_probability : derivedVuln
+              const liveLef = Number(data.threat_event_frequency || 0) * Number(liveVuln || 0)
+              const liveSle = Number(data.direct_loss || 0) + Number(data.indirect_loss || 0)
+              const liveAle = liveLef * liveSle
+              const normAle = Math.min(1, Math.max(0.08, liveAle / 1500000))
+              const curveY1 = 54 - Math.round(normAle * 42)
+              const curveY2 = 54 - Math.round(normAle * 26)
+              const curvePath = `M 0 54 C 70 ${curveY1}, 160 ${curveY2}, 260 54`
+              const areaPath = `${curvePath} L 260 60 L 0 60 Z`
+
+              return (
+                <div className="p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10px] uppercase tracking-widest text-indigo-300/80">
+                      LIVE LOSS EXPOSURE CURVE
+                    </span>
+                    <motion.span
+                      key={`${Math.round(liveAle)}`}
+                      initial={{ opacity: 0.4, y: 3 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="font-mono text-xs font-semibold tabular-nums text-white"
+                    >
+                      {formatCurrency(liveAle, currency)} / yr
+                    </motion.span>
+                  </div>
+
+                  <svg viewBox="0 0 260 60" className="w-full h-14 overflow-visible" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="fairCurveFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="rgba(129, 140, 248, 0.35)" />
+                        <stop offset="100%" stopColor="rgba(129, 140, 248, 0.0)" />
+                      </linearGradient>
+                    </defs>
+                    <motion.path
+                      animate={{ d: areaPath }}
+                      transition={{ type: "spring", stiffness: 180, damping: 24 }}
+                      fill="url(#fairCurveFill)"
+                    />
+                    <motion.path
+                      animate={{ d: curvePath }}
+                      transition={{ type: "spring", stiffness: 180, damping: 24 }}
+                      fill="none"
+                      stroke="#818CF8"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] font-mono">
+                      <span className="text-muted-foreground">Breach Susceptibility</span>
+                      <motion.span
+                        key={`${Math.round(liveVuln * 100)}`}
+                        initial={{ opacity: 0.5 }}
+                        animate={{ opacity: 1 }}
+                        className="tabular-nums text-indigo-300"
+                      >
+                        {(liveVuln * 100).toFixed(0)}%
+                      </motion.span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
+                      <motion.div
+                        animate={{ width: `${Math.round(liveVuln * 100)}%` }}
+                        transition={{ type: "spring", stiffness: 220, damping: 26 }}
+                        className="h-full rounded-full bg-indigo-400"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )
+            })()}
+            <FairCalibrationRail currentStep={currentStep} data={data} currency={currency} />
+          </div>
+        </div>
       </div>
     </div>
   )

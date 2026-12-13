@@ -79,7 +79,7 @@ export function DemoTag({ className, label = "Demo" }: { className?: string; lab
   return (
     <span
       className={cn(
-        "inline-flex h-4 items-center rounded-sm border border-dashed border-warning/50 px-1 text-[10px] font-medium uppercase tracking-wide text-warning",
+        "inline-flex h-5 items-center rounded-md bg-muted px-1.5 text-[10px] font-medium tracking-wide text-muted-foreground",
         className,
       )}
     >

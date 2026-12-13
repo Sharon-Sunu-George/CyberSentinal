@@ -33,18 +33,16 @@ export function GapsView() {
           PAGE TITLE
       ───────────────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-1 border-b border-border/80 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2.5">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-warning/15 text-warning ring-1 ring-warning/30">
-            <ShieldAlert className="size-4.5" aria-hidden="true" />
+        <div>
+          <span className="font-mono text-[11px] uppercase tracking-widest text-warning/80 block">
+            CONTROL HYGIENE // DEFICIENCIES
           </span>
-          <div>
-            <h1 className="text-base font-bold tracking-tight text-foreground">
-              Security Gaps & Control Deficiencies
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              Prioritized control weaknesses ranked by urgency and reachability.
-            </p>
-          </div>
+          <h1 className="mt-1 text-base font-bold tracking-tight text-foreground">
+            Security Gaps &amp; Control Deficiencies
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            Prioritized control weaknesses ranked by urgency and reachability.
+          </p>
         </div>
 
         <span className="self-start rounded bg-muted px-2.5 py-1 font-mono text-xs font-semibold text-muted-foreground sm:self-auto">

@@ -58,32 +58,28 @@ export function InvestmentsView() {
       {/* ─────────────────────────────────────────────────────────────
           1. BUDGET INPUT & PRESET CONTROLS
       ───────────────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-4 rounded-xl border border-primary/30 bg-primary/5 p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-lg bg-primary/15 text-primary ring-1 ring-primary/30">
-            <Wallet className="size-5" aria-hidden="true" />
-          </span>
-          <div>
-            <h1 className="text-sm font-bold tracking-tight text-foreground">
-              Security Investment Optimizer
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              Simulate capital allocation to maximize financial risk reduction within budget limits (USD Base · Displayed in {currency}).
-            </p>
-          </div>
+      <div className="flex flex-col gap-4 border-b border-border/70 pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-medium text-foreground">Budget</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Allocate spend to the controls that reduce the most quantified risk.
+          </p>
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           <div className="relative w-full sm:w-48">
             <DollarSign className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              type="number"
-              value={budgetInput}
-              onChange={(e) => setBudgetInput(Math.max(0, Number(e.target.value)))}
-              step={50000}
-              min={0}
-              className="h-9 pl-8 font-mono text-xs font-semibold"
+              type="text"
+              inputMode="numeric"
+              value={budgetInput.toLocaleString("en-US")}
+              onChange={(e) => {
+                const next = Number(e.target.value.replace(/,/g, ""))
+                if (Number.isFinite(next)) setBudgetInput(Math.max(0, next))
+              }}
+              className="h-9 pl-8 font-mono text-xs font-medium"
               placeholder="Budget amount"
+              aria-label="Budget amount"
             />
           </div>
 

@@ -1,10 +1,10 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { AlertCircle, ArrowLeft, Bell, CheckCircle2, FlaskConical, Home, Loader2, Menu, RefreshCw, X } from "lucide-react"
+import { AlertCircle, ArrowLeft, Bell, CheckCircle2, FlaskConical, Loader2, Menu, RefreshCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { formatDateTime } from "@/lib/format"
+import { SidebarTrigger } from "@/components/ui/sidebar"
 import { useAppState } from "./app-state"
 import { NAV_ITEMS } from "./nav-config"
 import { Logo, SidebarNav } from "./sidebar"
@@ -13,14 +13,12 @@ import { ActivityList } from "./activity-list"
 export function Topbar() {
   const {
     view,
-    assessment,
     isAssessing,
     assessmentError,
     clearAssessmentError,
     isStale,
     runAssessment,
     autoRefreshEnabled,
-    nextAssessmentSeconds,
     toggleAutoRefresh,
     unread,
     markRead,
@@ -29,8 +27,6 @@ export function Topbar() {
     goBack,
     canGoBack,
     activeReport,
-    lastRiskAssessmentAt,
-    lastReportAnalyzedAt,
   } = useAppState()
   const [menuOpen, setMenuOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
@@ -44,108 +40,114 @@ export function Topbar() {
 
   return (
     <>
-      <div className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 lg:px-6">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="lg:hidden"
-          onClick={() => setMenuOpen(true)}
-          aria-label="Open navigation"
-        >
-          <Menu />
-        </Button>
-        <button
-          type="button"
-          onClick={() => navigate("landing")}
-          className="lg:hidden cursor-pointer"
-          title="CyberSentinel AI — Return to Home / Welcome Screen"
-        >
-          <Logo />
-        </button>
-
-        {/* Back Navigation Button */}
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={goBack}
-          className="flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium border-border/70 bg-card/60 hover:bg-muted text-foreground transition-colors"
-          title="Navigate back to previous page"
-          aria-label="Navigate back"
-        >
-          <ArrowLeft className="size-3.5 text-primary" />
-          <span>Back</span>
-        </Button>
-
-        <div className="ml-auto flex items-center gap-2">
-          {/* Home / Welcome Screen button */}
-          <Button
-            variant="outline"
-            size="sm"
-            className="flex items-center gap-1.5 h-8 text-xs font-medium"
-            onClick={() => navigate("landing")}
-            title="Return to Home / Welcome Screen"
-          >
-            <Home className="size-3.5 text-primary" />
-            <span className="hidden sm:inline">Home Screen</span>
-          </Button>
-
-          {/* Simulation Telemetry Status Pill */}
-          <button
-            type="button"
-            onClick={toggleAutoRefresh}
-            title={
-              autoRefreshEnabled
-                ? "Simulated telemetry feed is active on demo infrastructure. Click to pause."
-                : "Simulated telemetry feed is paused. Click to resume."
-            }
-            className="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-mono transition-colors hover:bg-muted/40"
-          >
-            <span
-              className={`size-2 rounded-full ${
-                autoRefreshEnabled ? "bg-emerald-500 animate-pulse" : "bg-muted-foreground"
-              }`}
-            />
-            <span className="text-[11px] text-foreground">
-              {autoRefreshEnabled ? "Telemetry Feed: Active" : "Telemetry Feed: Paused"}
-            </span>
-          </button>
-
-          {/* Environmental Fidelity Indicator */}
-          {activeReport ? (
-            <span
-              className="hidden items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium sm:inline-flex"
-              title="Real Report Mode: Live findings, CVEs, and FAIR risk metrics were extracted directly by the FastAPI backend. Enterprise network connectors and live SIEM remain simulated."
-            >
-              <CheckCircle2 className="size-3.5 text-emerald-500" aria-hidden="true" />
-              Real Report (Hybrid)
-            </span>
-          ) : (
-            <span
-              className="hidden items-center gap-1.5 rounded-md border border-dashed border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-amber-600 dark:text-amber-400 font-medium sm:inline-flex"
-              title="Simulated Mode: Monitored assets and vulnerability findings represent a baseline demonstration estate."
-            >
-              <FlaskConical className="size-3.5 text-amber-500" aria-hidden="true" />
-              Simulated Baseline Data
-            </span>
-          )}
-
+      <div className="sticky top-0 z-30 border-b border-border/70 bg-background/90 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:px-6">
+        <div className="flex items-start gap-3">
+          <SidebarTrigger className="mt-0.5 size-8 shrink-0 md:hidden [&_svg]:size-5!" />
           <Button
             variant="ghost"
             size="icon"
-            className="relative"
-            onClick={() => {
-              setNotifOpen(true)
-              markRead()
-            }}
-            aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+            className="hidden"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open navigation"
           >
-            <Bell />
-            {unread > 0 ? (
-              <span className="absolute -top-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-destructive font-mono text-[10px] font-semibold text-white">
-                {unread > 9 ? "9+" : unread}
-              </span>
-            ) : null}
+            <Menu />
           </Button>
+          <button
+            type="button"
+            onClick={() => navigate("landing")}
+            className="lg:hidden cursor-pointer"
+            title="CyberSentinel AI — Return to Home"
+          >
+            <Logo />
+          </button>
+
+          {canGoBack ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={goBack}
+              className="mt-0.5 size-8 shrink-0 text-muted-foreground hover:text-foreground"
+              title="Navigate back"
+              aria-label="Navigate back"
+            >
+              <ArrowLeft className="size-4" />
+            </Button>
+          ) : null}
+
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[15px] font-semibold tracking-tight text-foreground">
+              {item.title}
+            </h1>
+            <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block text-pretty">
+              {item.description}
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={toggleAutoRefresh}
+              title={
+                autoRefreshEnabled
+                  ? "Simulated telemetry is active. Click to pause."
+                  : "Simulated telemetry is paused. Click to resume."
+              }
+              className="hidden items-center gap-1.5 rounded-md px-2 py-1 text-[11px] text-muted-foreground transition hover:bg-muted/60 hover:text-foreground sm:inline-flex cursor-pointer"
+            >
+              <span className="relative flex size-1.5">
+                {autoRefreshEnabled && (
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60" />
+                )}
+                <span
+                  className={`relative inline-flex size-1.5 rounded-full ${
+                    autoRefreshEnabled ? "bg-success" : "bg-muted-foreground"
+                  }`}
+                />
+              </span>
+              {autoRefreshEnabled ? "Live" : "Paused"}
+            </button>
+
+            {activeReport ? (
+              <span
+                className="hidden items-center gap-1 rounded-md bg-success/10 px-2 py-1 text-[11px] font-medium text-success lg:inline-flex"
+                title="Findings extracted from an uploaded report."
+              >
+                <CheckCircle2 className="size-3 shrink-0" aria-hidden="true" />
+                Report
+              </span>
+            ) : (
+              <span
+                className="hidden items-center gap-1 rounded-md bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground lg:inline-flex"
+                title="Demonstration estate until a report or scan is loaded."
+              >
+                <FlaskConical className="size-3 shrink-0" aria-hidden="true" />
+                Demo
+              </span>
+            )}
+
+            <Button
+              variant="ghost"
+              size="icon"
+              className="relative size-8"
+              onClick={() => {
+                setNotifOpen(true)
+                markRead()
+              }}
+              aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+            >
+              <Bell className="size-4" />
+              {unread > 0 ? (
+                <span className="absolute -top-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-destructive font-mono text-[10px] font-semibold text-white">
+                  {unread > 9 ? "9+" : unread}
+                </span>
+              ) : null}
+            </Button>
+
+            <Button onClick={runAssessment} disabled={isAssessing} size="sm" className="h-8">
+              {isAssessing ? <Loader2 className="animate-spin" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
+              <span className="hidden sm:inline">{isAssessing ? "Assessing…" : "Run assessment"}</span>
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -180,31 +182,11 @@ export function Topbar() {
         </div>
       )}
 
-      <div className="flex flex-col gap-3 border-b px-4 py-4 sm:flex-row sm:items-end sm:justify-between lg:px-6">
-        <div className="min-w-0">
-          <h1 className="text-lg font-semibold tracking-tight text-foreground text-balance">{item.title}</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground text-pretty">{item.description}</p>
+      {mounted && isStale ? (
+        <div className="border-b border-warning/20 bg-warning/10 px-4 py-2 text-xs text-warning lg:px-6">
+          Telemetry changed — re-run the assessment to refresh scores.
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="text-xs leading-tight text-muted-foreground" aria-live="polite">
-            {activeReport ? (
-              <span className="block text-[11px] text-muted-foreground">
-                Report: <strong className="font-mono text-foreground">{activeReport.filename || activeReport.report_id}</strong>
-              </span>
-            ) : (
-              <span className="block text-[11px] text-muted-foreground">
-                Mode: <strong className="font-mono text-foreground">Baseline Demonstration</strong>
-              </span>
-            )}
-            {mounted && isStale ? <span className="block text-warning font-medium mt-0.5">Telemetry changed — re-run queued</span> : null}
-          </div>
-
-          <Button onClick={runAssessment} disabled={isAssessing} size="lg">
-            {isAssessing ? <Loader2 className="animate-spin" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
-            {isAssessing ? "Assessing…" : "Run Risk Assessment"}
-          </Button>
-        </div>
-      </div>
+      ) : null}
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent side="left" className="w-72 bg-sidebar p-0">

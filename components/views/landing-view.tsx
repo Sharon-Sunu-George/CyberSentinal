@@ -1,111 +1,195 @@
 "use client"
 
-import { ArrowRight, Bot, BrainCircuit, FileSearch, ShieldCheck } from "lucide-react"
+import { useMemo } from "react"
+import { ArrowUpRight, Check, Play, ShieldCheck } from "lucide-react"
 import { useAppState } from "@/components/app/app-state"
+import { formatCurrency } from "@/lib/format"
+import { DEFAULT_BUDGET, investmentOptions } from "@/lib/investments"
+import { optimizeBudget } from "@/lib/optimizer"
 
 export function LandingView() {
-  const { navigate } = useAppState()
+  const { navigate, assessment, dataset, currency } = useAppState()
+
+  const optResult = useMemo(
+    () => optimizeBudget(dataset, investmentOptions, DEFAULT_BUDGET),
+    [dataset],
+  )
+
+  const quantifiedAle =
+    assessment.backendResult?.metrics?.annual_loss_expectancy ??
+    optResult.proposed.baselineExposure
+
+  const cards = [
+    {
+      title: "FAIR Risk Quantification",
+      description:
+        "Model Single & Annualized Loss Expectancy across critical assets and security controls.",
+      meta: "SLE · LEF · ALE MODELING",
+      primaryLabel: "Start Risk Analysis",
+      primaryTarget: "risk-assessment" as const,
+      secondaryLabel: "Baseline Overview",
+      secondaryTarget: "overview" as const,
+    },
+    {
+      title: "Security Report AI",
+      description:
+        "Ingest vulnerability scans, PDFs, or CSVs to extract CVEs and recalculate financial risk.",
+      meta: "PDF · DOCX · CSV · OCR",
+      primaryLabel: "Upload & Analyze",
+      primaryTarget: "report-upload" as const,
+      secondaryLabel: "Sample Report Demo",
+      secondaryTarget: "overview" as const,
+    },
+    {
+      title: "Perimeter & Budget Agent",
+      description:
+        "Run passive TLS and exposure checks on live URLs and optimize remediation spend.",
+      meta: "TLS · HEADERS · ROSI PLAN",
+      primaryLabel: "Launch Scanner",
+      primaryTarget: "agent-simulation" as const,
+      secondaryLabel: "Self-Guided Sandbox",
+      secondaryTarget: "agent-simulation" as const,
+    },
+  ]
 
   return (
-    <div
-      className="relative flex min-h-svh w-full flex-col items-center justify-center p-4 md:p-8 bg-cover bg-center bg-no-repeat"
-      style={{ backgroundImage: "url('/home-bg.jpg')" }}
-    >
-      {/* Dark overlay to preserve readability */}
-      <div className="absolute inset-0 bg-background/80 backdrop-blur-[2px]" aria-hidden="true" />
+    <div className="relative flex min-h-screen w-full flex-col justify-between overflow-hidden bg-[#04050A] text-white">
+      {/* Ambient Light Washes */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse 70% 45% at 50% -5%, rgba(79, 70, 229, 0.22), transparent 70%)",
+        }}
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse 65% 40% at 50% 72%, rgba(67, 56, 202, 0.14), transparent 75%)",
+        }}
+        aria-hidden="true"
+      />
 
-      <div className="relative z-10 flex w-full max-w-5xl flex-col items-center text-center">
-        {/* CyberSentinel AI Logo & Branding */}
-        <div className="mb-6 flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-lg bg-primary/15 text-primary ring-1 ring-inset ring-primary/30 shadow-md">
-            <ShieldCheck className="size-6" aria-hidden="true" />
-          </span>
-          <div className="flex flex-col text-left leading-tight">
-            <span className="text-base font-bold text-foreground">CyberSentinel AI</span>
-            <span className="text-xs text-muted-foreground">Cyber Risk Intelligence & Optimization</span>
+      {/* Top Bar */}
+      <header className="relative z-10 w-full">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-6">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <ShieldCheck className="size-5 shrink-0 text-indigo-400" aria-hidden="true" />
+            <span className="text-sm font-semibold tracking-tight text-white whitespace-nowrap">
+              CyberSentinel AI
+            </span>
+            <span className="hidden text-sm text-zinc-500 sm:inline truncate">
+              Risk &amp; Investment Intelligence
+            </span>
+          </div>
+
+          <div className="flex items-center gap-4 shrink-0">
+            <span className="hidden items-center gap-1.5 font-mono text-xs text-zinc-400 sm:inline-flex">
+              <span className="size-1.5 rounded-full bg-indigo-400" aria-hidden="true" />
+              FAIR Engine v3
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate("overview")}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-4 py-1.5 text-xs font-medium text-zinc-100 transition hover:bg-white/[0.12] cursor-pointer"
+            >
+              <span>Executive Overview</span>
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </button>
           </div>
         </div>
+      </header>
 
-        {/* Short Headline & Supporting Sentence */}
-        <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl text-balance">
-          What would you like to do?
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground md:text-base text-balance">
-          Choose a service to get started.
-        </p>
+      {/* Main Hero + Three Luminous Glass Cards */}
+      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-col items-center px-6 py-6">
+        <div className="text-center">
+          <span className="inline-flex items-center rounded-full border border-indigo-400/20 bg-indigo-500/10 px-3 py-1 text-xs font-medium tracking-wide text-indigo-300">
+            CYBER RISK &amp; INVESTMENT INTELLIGENCE
+          </span>
 
-        {/* Exactly THREE Prominent Cards */}
-        <div className="mt-10 grid w-full grid-cols-1 gap-5 sm:grid-cols-3">
-          {/* Card 1: Cyber Risk Analysis */}
-          <button
-            type="button"
-            onClick={() => navigate("risk-assessment")}
-            className="group flex flex-col items-start justify-between rounded-xl border border-border/80 bg-card/90 p-6 text-left backdrop-blur-sm transition-all hover:border-primary/60 hover:bg-card hover:shadow-xl focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <div className="w-full">
-              <div className="mb-4 flex size-12 items-center justify-center rounded-lg bg-primary/10 text-primary transition-transform group-hover:scale-105">
-                <BrainCircuit className="size-6" aria-hidden="true" />
-              </div>
-              <h2 className="text-lg font-semibold text-foreground group-hover:text-primary">
-                Cyber Risk Analysis
-              </h2>
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                Analyze cyber risks and discover actionable insights.
-              </p>
-            </div>
-            <div className="mt-6 flex w-full items-center text-xs font-medium text-primary">
-              <span>Start Risk Analysis</span>
-              <ArrowRight className="ml-1.5 size-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
-            </div>
-          </button>
+          <h1 className="mx-auto mt-4 max-w-2xl text-4xl font-semibold leading-[1.12] tracking-tight text-white md:text-[46px]">
+            Quantify Cyber Risk.
+            <br />
+            Prioritize Every Decision.
+          </h1>
 
-          {/* Card 2: Security Report Analysis */}
-          <button
-            type="button"
-            onClick={() => navigate("report-upload")}
-            className="group flex flex-col items-start justify-between rounded-xl border border-border/80 bg-card/90 p-6 text-left backdrop-blur-sm transition-all hover:border-primary/60 hover:bg-card hover:shadow-xl focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <div className="w-full">
-              <div className="mb-4 flex size-12 items-center justify-center rounded-lg bg-accent/30 text-foreground transition-transform group-hover:scale-105">
-                <FileSearch className="size-6 text-primary" aria-hidden="true" />
-              </div>
-              <h2 className="text-lg font-semibold text-foreground group-hover:text-primary">
-                Security Report Analysis
-              </h2>
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                Upload a security report or scanned document for analysis.
-              </p>
-            </div>
-            <div className="mt-6 flex w-full items-center text-xs font-medium text-primary">
-              <span>Upload & Analyze</span>
-              <ArrowRight className="ml-1.5 size-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
-            </div>
-          </button>
-
-          {/* Card 3: Real Website Assessment & Remediation Planner */}
-          <button
-            type="button"
-            onClick={() => navigate("agent-simulation")}
-            className="group flex flex-col items-start justify-between rounded-xl border border-border/80 bg-card/90 p-6 text-left backdrop-blur-sm transition-all hover:border-warning/60 hover:bg-card hover:shadow-xl focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <div className="w-full">
-              <div className="mb-4 flex size-12 items-center justify-center rounded-lg bg-warning/10 text-warning transition-transform group-hover:scale-105">
-                <Bot className="size-6" aria-hidden="true" />
-              </div>
-              <h2 className="text-lg font-semibold text-foreground group-hover:text-warning">
-                Real Website Assessment
-              </h2>
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                Real Website Assessment and Remediation Planner for web security assessments.
-              </p>
-            </div>
-            <div className="mt-6 flex w-full items-center text-xs font-medium text-warning">
-              <span>Launch Assessment Engine</span>
-              <ArrowRight className="ml-1.5 size-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
-            </div>
-          </button>
+          <p className="mx-auto mt-3.5 max-w-lg text-[15px] leading-relaxed text-zinc-400">
+            Translate technical vulnerabilities into financial exposure, ingest security reports, and optimize defense budgets.
+          </p>
         </div>
-      </div>
+
+        <div className="mx-auto mt-10 grid w-full grid-cols-1 gap-6 md:grid-cols-3">
+          {cards.map((card) => (
+            <div
+              key={card.title}
+              className="relative flex min-h-[340px] flex-col justify-between overflow-hidden rounded-2xl border border-indigo-400/25 p-7 text-center transition-all duration-300 hover:-translate-y-1 hover:border-indigo-300/50"
+              style={{
+                background:
+                  "radial-gradient(125% 85% at 50% 100%, rgba(99, 102, 241, 0.34) 0%, rgba(23, 25, 48, 0.82) 52%, rgba(9, 11, 20, 0.96) 100%)",
+                boxShadow:
+                  "inset 0 1px 0 0 rgba(255, 255, 255, 0.16), 0 20px 50px -20px rgba(79, 70, 229, 0.25)",
+              }}
+            >
+              {/* Diagonal Glass Sheen Overlay */}
+              <div
+                className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.05] via-transparent to-transparent"
+                aria-hidden="true"
+              />
+
+              {/* Top Block */}
+              <div className="relative z-10">
+                <h2 className="text-lg font-semibold tracking-tight text-white">
+                  {card.title}
+                </h2>
+                <p className="mx-auto mt-2.5 max-w-[260px] text-sm leading-relaxed text-zinc-300/80">
+                  {card.description}
+                </p>
+              </div>
+
+              {/* Middle Subtle Metadata Divider */}
+              <div className="relative z-10 my-4 border-y border-white/[0.06] py-2 font-mono text-[11px] uppercase tracking-widest text-indigo-300/75">
+                {card.meta}
+              </div>
+
+              {/* Bottom Action Stack */}
+              <div className="relative z-10 mx-auto flex w-full max-w-[220px] flex-col">
+                <button
+                  type="button"
+                  onClick={() => navigate(card.primaryTarget)}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white py-2.5 text-sm font-medium text-zinc-950 shadow-sm transition hover:bg-zinc-100 cursor-pointer"
+                >
+                  <Play className="size-3.5 fill-current" aria-hidden="true" />
+                  <span>{card.primaryLabel}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(card.secondaryTarget)}
+                  className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] py-2 text-xs font-medium text-zinc-200 transition hover:bg-white/[0.13] cursor-pointer"
+                >
+                  <Check className="size-3.5 text-indigo-300" aria-hidden="true" />
+                  <span>{card.secondaryLabel}</span>
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </main>
+
+      {/* Subtle Bottom Baseline Strip */}
+      <footer className="relative z-10 mx-auto w-full max-w-6xl px-6 pb-6 pt-2">
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-mono text-xs text-zinc-500">
+          <span>Portfolio Posture: {assessment.overallScore}/100</span>
+          <span aria-hidden="true">·</span>
+          <span>Annualized Loss: {formatCurrency(quantifiedAle, currency)}/yr</span>
+          <span aria-hidden="true">·</span>
+          <span>
+            {assessment.assetRisks.length} Monitored Asset
+            {assessment.assetRisks.length === 1 ? "" : "s"}
+          </span>
+        </div>
+      </footer>
     </div>
   )
 }

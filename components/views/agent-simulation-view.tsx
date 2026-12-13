@@ -35,6 +35,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DashboardCard, DetailHeader, DetailTag } from "@/components/watermelon/capitalio-dashboard/components/capitalio/shared"
 import { useAppState } from "@/components/app/app-state"
 import {
   apiClient,
@@ -787,16 +788,16 @@ export function AgentSimulationView() {
   }
 
   return (
-    <div className="flex min-h-svh w-full flex-col items-center justify-start p-4 md:p-8">
+    <div className="capitalio-dashboard flex min-h-svh w-full flex-col items-center justify-start bg-background text-foreground p-4 md:p-8">
       <div className="w-full max-w-6xl space-y-6">
         {/* Top Navigation Bar */}
-        <div className="flex items-center justify-between border-b pb-4">
+        <div className="flex items-center justify-between border-b border-border/80 pb-4">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={() => navigate("landing")}
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
           >
             <ArrowLeft className="size-4" />
             Back to Home
@@ -805,49 +806,60 @@ export function AgentSimulationView() {
           <div className="flex items-center gap-2">
             <ShieldCheck className="size-4 text-primary" />
             <span className="text-xs font-semibold text-foreground">CyberSentinel AI</span>
-            <span className="text-xs text-muted-foreground">· Attacker & Defender Autonomous Security Platform</span>
+            <span className="text-xs text-muted-foreground hidden sm:inline">· Attacker &amp; Defender Engine</span>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setScanResult(null)
-              setDefenderPlan(null)
-              setScanError(null)
-              setDefenderError(null)
-              setScanStatus("idle")
-            }}
-            className="text-xs flex items-center gap-1.5"
-            title="Reset Session"
-          >
-            <RotateCcw className="size-3.5" />
-            New Assessment
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate("overview")}
+              className="hidden sm:inline-flex h-8 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              Executive Overview
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setScanResult(null)
+                setDefenderPlan(null)
+                setScanError(null)
+                setDefenderError(null)
+                setScanStatus("idle")
+              }}
+              className="h-8 text-xs flex items-center gap-1.5 cursor-pointer"
+              title="Reset Session"
+            >
+              <RotateCcw className="size-3.5" />
+              New Assessment
+            </Button>
+          </div>
         </div>
 
         {/* Mode Selector Tabs */}
         <div className="flex items-center justify-between flex-wrap gap-3">
-          <div className="inline-flex rounded-lg border bg-card p-1 text-xs">
+          <div className="inline-flex rounded-lg border border-border/80 bg-card p-1 text-xs shadow-custom">
             <button
               type="button"
               onClick={() => setActiveMode("live_assessment")}
-              className={`flex items-center gap-2 rounded-md px-3.5 py-1.5 font-medium transition-all ${
+              className={`flex items-center gap-2 rounded-md px-3.5 py-1.5 font-medium transition-colors cursor-pointer ${
                 activeMode === "live_assessment"
-                  ? "bg-primary text-primary-foreground shadow-sm"
+                  ? "bg-primary text-primary-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <Zap className="size-3.5" />
-              Live Website Scanner & Remediation Engine
+              Live Website Scanner &amp; Remediation Engine
             </button>
             <button
               type="button"
               onClick={() => setActiveMode("simulation_demo")}
-              className={`flex items-center gap-2 rounded-md px-3.5 py-1.5 font-medium transition-all ${
+              className={`flex items-center gap-2 rounded-md px-3.5 py-1.5 font-medium transition-colors cursor-pointer ${
                 activeMode === "simulation_demo"
-                  ? "bg-warning text-warning-foreground shadow-sm"
+                  ? "bg-warning text-warning-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -859,17 +871,17 @@ export function AgentSimulationView() {
           {/* Scanner provenance badge */}
           {scannerStatusInfo && (
             <div className="flex items-center gap-2 text-[11px] text-muted-foreground font-mono flex-wrap">
-              <span className="inline-block size-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="inline-block size-2 rounded-full bg-success animate-pulse" />
               <span>{scannerStatusInfo.engine}</span>
               {scannerStatusInfo.owasp_zap?.is_available ? (
-                <span className="text-emerald-400 font-semibold">[ZAP Active]</span>
+                <DetailTag color="var(--chart-4)">ZAP Active</DetailTag>
               ) : (
-                <span className="text-muted-foreground/70">[Built-in Passive Mode]</span>
+                <DetailTag color="var(--muted-foreground)">Built-in Passive</DetailTag>
               )}
               {scannerStatusInfo.local_dev_scan?.is_enabled && (
-                <span className="text-amber-400 bg-amber-400/10 border border-amber-400/30 px-2 py-0.5 rounded text-[10px] font-semibold" title={`Configured target: ${scannerStatusInfo.local_dev_scan.target}`}>
-                  [Local Dev Target: {scannerStatusInfo.local_dev_scan.target}]
-                </span>
+                <DetailTag color="var(--chart-3)">
+                  Local Dev: {scannerStatusInfo.local_dev_scan.target}
+                </DetailTag>
               )}
             </div>
           )}
@@ -880,24 +892,23 @@ export function AgentSimulationView() {
         {/* ======================================================== */}
         {activeMode === "live_assessment" && (
           <div className="space-y-6 animate-in fade-in duration-300">
-            {/* Top Overview Banner */}
-            <Card className="border-primary/30 bg-primary/5">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2.5 text-primary">
-                    <Globe className="size-5" />
-                    <CardTitle className="text-base">Evidence-Based Website Assessment & Budget Optimization</CardTitle>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary font-mono">
-                    <Lock className="size-3.5" /> Non-Destructive Safe Scan
-                  </span>
-                </div>
-                <CardDescription className="text-xs text-foreground/80 mt-1 leading-relaxed">
-                  The <strong>Real Website Assessment</strong> executes real passive socket/TLS and header inspections against your explicitly authorized web perimeter.
-                  The <strong>Remediation Planner</strong> consumes concrete findings, calculates technical implementation costs, and prioritizes remediation to maximize risk reduction within your budget.
-                </CardDescription>
-              </CardHeader>
-            </Card>
+            {/* Unboxed Page Title directly on #04050A canvas */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-indigo-400/15 pb-5">
+              <div>
+                <span className="font-mono text-[11px] uppercase tracking-widest text-indigo-300/80">
+                  PERIMETER &amp; BUDGET ENGINE // SAFE PASSIVE SCAN
+                </span>
+                <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">
+                  Evidence-Based Website Assessment &amp; Budget Optimization
+                </h1>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Non-destructive passive TLS/header inspection paired with budget-constrained remediation planning.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/20 bg-indigo-500/10 px-3 py-1 font-mono text-[11px] text-indigo-300 shrink-0 self-start sm:self-auto">
+                <Lock className="size-3" /> Safe Passive Scan
+              </span>
+            </div>
 
             {/* Side-by-side Dual Panels */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

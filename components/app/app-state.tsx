@@ -123,7 +123,7 @@ type Action =
   | { type: "navigate"; view: ViewId; analystAssetId?: string; scanId?: string }
   | { type: "go-back" }
   | { type: "assess-start" }
-  | { type: "assess-complete"; at: string; backendResult?: BackendRiskAssessmentResponse }
+  | { type: "assess-complete"; at: string; backendResult?: BackendRiskAssessmentResponse; customDataset?: Dataset }
   | { type: "assess-failed"; error: string }
   | { type: "clear-assessment-error" }
   | { type: "simulate-tick"; at: string }
@@ -355,7 +355,8 @@ function reducer(state: State, action: Action): State {
       return { ...state, assessmentError: null }
 
     case "assess-complete": {
-      const next = assess(state.dataset, action.at)
+      const effectiveDataset = action.customDataset ?? state.dataset
+      const next = assess(effectiveDataset, action.at)
       if (action.backendResult) {
         next.backendResult = action.backendResult
       } else if (state.assessment.backendResult) {
@@ -378,6 +379,10 @@ function reducer(state: State, action: Action): State {
       const nextTrend = updateTrend(state.trendHistory, next.overallScore)
       const nextState: State = {
         ...state,
+        dataset: effectiveDataset,
+        activeReport: action.customDataset ? null : state.activeReport,
+        activeWebsiteScan: action.customDataset ? null : state.activeWebsiteScan,
+        selectedScanId: action.customDataset ? null : state.selectedScanId,
         previousAssessment: state.assessment,
         assessment: next,
         trendHistory: nextTrend,
@@ -659,6 +664,7 @@ function reducer(state: State, action: Action): State {
         dataset,
         activeReport: report,
         activeWebsiteScan: null, // Clear website scan when file report is imported
+        selectedScanId: null, // Prevent stale website scan from overriding imported report
         previousAssessment: state.assessment,
         assessment: calculatedAssessment,
         trendHistory: nextTrend,
@@ -921,7 +927,7 @@ interface AppContextValue extends State {
   goBack: () => void
   canGoBack: boolean
   runAssessment: () => Promise<void>
-  recordRiskAssessment: (backendResult: BackendRiskAssessmentResponse) => void
+  recordRiskAssessment: (backendResult: BackendRiskAssessmentResponse, customDataset?: Dataset) => void
   importScannerReport: (report: BackendParsedReportResponse) => void
   recordCompletedScan: (scan: AttackerScanResponse, plan?: DefenderAnalysisResponse | null) => void
   restoreBaseline: () => void
@@ -1015,7 +1021,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     window.scrollTo({ top: 0 })
   }, [])
 
-  const canGoBack = true
+  const canGoBack = (state.history?.length ?? 0) > 0
 
   const runAssessment = useCallback(async () => {
     if (busyRef.current) return
@@ -1056,11 +1062,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }
   }, [state.dataset])
 
-  const recordRiskAssessment = useCallback((backendResult: BackendRiskAssessmentResponse) => {
+  const recordRiskAssessment = useCallback((backendResult: BackendRiskAssessmentResponse, customDataset?: Dataset) => {
     dispatch({
       type: "assess-complete",
       at: new Date().toISOString(),
       backendResult,
+      customDataset,
     })
   }, [])
 
